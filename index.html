@@ -139,7 +139,7 @@ li em{grid-column:2/-1;grid-row:3;margin-top:2px;font-style:normal;font-size:13p
 <ol id="l"></ol>
 <p id="n">Time estimates based on when each trolley entered the portal based on live data. Estimates may be a minute or two early. Not a SEPTA site.<br>Tap “It’s here” when a trolley arrives to improve the data.</p>
 <button id="open">On a trolley? Log your ride</button>
-<div class="mapbox"><svg id="map" viewBox="0 96 360 216" role="img" aria-label="Map of the trolley lines with each trolley's estimated position"></svg><button id="unzoom" hidden>Reset zoom</button></div>
+<div class="mapbox"><svg id="map" viewBox="0 98 360 212" role="img" aria-label="Map of the trolley lines with each trolley's estimated position"></svg><button id="unzoom" hidden>Reset zoom</button></div>
 </div>
 <div id="ride" hidden>
 <header><h1>Log your ride</h1><button id="back">Arrivals</button></header>
@@ -245,8 +245,8 @@ function soonest(r){
 
 // The map: the five trolley lines only, with an arrow for each trolley where it
 // probably is now, worked out from the likeliest time at each station.
-const PT=[[337,170],[303,170],[270,170],[237,170],[205,170],[170,180],[140,210],[110,240],[80,270],[120,180]];
-const END={T1:[62,180],T2:[16,270],T3:[16,270],T4:[16,270],T5:[16,270]}; // off the left, not drawn
+const PT=[[337,170],[299,170],[261,170],[223,170],[185,170],[147,170],[120.1,196.9],[93.3,223.7],[66.4,250.6],[99,170]];
+const END={T1:[40,170],T2:[12,250.6],T3:[12,250.6],T4:[12,250.6],T5:[12,250.6]}; // off the left, not drawn
 const chain=route=>route==='T1'?[9,5,4,3,2,1,0]:[8,7,6,5,4,3,2,1,0]; // portal to 13th St
 const lerp=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
 function places(now){
@@ -298,7 +298,7 @@ function places(now){
 }
 // Two fingers zoom the map; once zoomed, one finger moves it around. Until
 // then one finger scrolls the page as usual.
-const FULL={x:0,y:96,w:360},TALL=216/360,MOST=5;
+const FULL={x:0,y:98,w:360},TALL=212/360,MOST=5;
 let view={...FULL},grip=null;
 function look(x,y,w){
   w=Math.min(FULL.w,Math.max(FULL.w/MOST,w));
@@ -335,11 +335,10 @@ function drawMap(){
   let svg=line([PT[9],PT[5]],6,'#61a744')+line(trunk,11,'#589635')+line(trunk,7,'#61a744')+line(trunk,2.6,'#589635');
   // A grey line out of each station, square to the track, shows whether a
   // trolley beside the track is short of that station or past it.
-  const next={0:[1,0],1:[2,0],2:[3,1],3:[4,2],4:[5,3],5:[6,4],6:[7,5],7:[8,6],8:[8,7],9:[5,9]};
+  // Parallel on each stretch: upright from 13th to 30th, slanted from 33rd to 40th.
   svg=PT.map(([x,y],s)=>{
     if(s===9)return ''; // none at the 36th St Portal
-    const [a,b]=next[s].map(n=>PT[n]);
-    const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,ux=-dy/len*62,uy=dx/len*62;
+    const [ux,uy]=s<5?[0,62]:[35,35];
     return `<line x1="${x-ux}" y1="${y-uy}" x2="${x+ux}" y2="${y+uy}" stroke="#e2e2e2" stroke-width="1.1" stroke-dasharray="3 3"/>`;
   }).join('')+svg;
   // Each station is a circle with its street number inside.
