@@ -81,7 +81,7 @@ function draw(){
   const over=r=>r[5]!=null&&data.t+r[3]<now;
   const rows=all.filter(r=>!over(r)&&data.t+r[3]>now-30).slice(0,10);
   $('l').innerHTML=rows.map(r=>{
-    const min=Math.max(0,Math.floor((data.t+r[2]-now)/60)),max=Math.max(min,Math.ceil((data.t+r[3]-now)/60));
+    const min=Math.max(0,Math.floor((data.t+r[2]-now)/60)),max=Math.max(min,Math.round((data.t+r[3]-now)/60));
     const to=r[1]||'13th St';
     // r[4] is the car number, r[5] when it was last seen at the portal.
     const ago=r[5]==null?null:Math.floor((now-data.t-r[5])/60);
