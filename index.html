@@ -269,19 +269,22 @@ function places(now){
         toward:[PT[b][0]-PT[a][0],PT[b][1]-PT[a][1]]};
     };
     const inward=[PT[portal][0]-END[c.route][0],PT[portal][1]-END[c.route][1]];
-    let p=leg(east,c.e);
+    let p=leg(east,c.e),eastbound=true,ahead=null;
     if(p===0){ // still on the street, coming in
       const wait=c.e[portal]-now;
+      ahead=-1000-wait;
       p=wait<=600?{at:lerp(PT[portal],END[c.route],Math.max(.15,wait/600)),toward:inward}:null;
     }else if(p===-1){
       p=leg(west,c.w);
+      eastbound=false;
       if(p===0)p={at:PT[0],toward:[-1,0]}; // turning round at 13th St
       else if(p===-1){ // out of the tunnel a short while ago
         const gone=now-(fresh(c.w,portal)??-1e9);
+        ahead=1000+gone;
         p=gone<=240?{at:lerp(PT[portal],END[c.route],Math.max(.15,gone/240)),toward:[-inward[0],-inward[1]]}:null;
       }
     }
-    if(p)out.push({...p,id:c.id,route:c.route});
+    if(p)out.push({...p,id:c.id,route:c.route,eastbound,ahead:ahead??(eastbound?1:-1)*(p.at[0]-p.at[1])});
   }
   return out;
 }
@@ -300,13 +303,17 @@ function drawMap(){
       :s===9?`<text x="${x-9}" y="${y+4}" text-anchor="end"${bold}>${name}</text>`
       :`<text x="${x+54}" y="${y+22}"${bold}>${name}</text>`;
   });
-  // Trolleys keep to the right of the line, and stack outward when bunched.
-  const used=[];
-  for(const p of places(Date.now()/1000).sort((a,b)=>a.route.localeCompare(b.route))){
+  // Trolleys keep to the right of the line. When bunched, the one in front sits
+  // closest to it and each one following is a step farther out.
+  const used=[],near=(u,x,y)=>Math.abs(u.x-x)<28&&Math.abs(u.y-y)<16;
+  for(const p of places(Date.now()/1000).sort((a,b)=>b.ahead-a.ahead)){
     const len=Math.hypot(...p.toward)||1,dx=p.toward[0]/len,dy=p.toward[1]/len;
-    let off=14,x,y;
-    do{x=p.at[0]-dy*off;y=p.at[1]+dx*off;off+=17}while(off<90&&used.some(u=>Math.abs(u[0]-x)<28&&Math.abs(u[1]-y)<16));
-    used.push([x,y]);
+    const spot=off=>[p.at[0]-dy*off,p.at[1]+dx*off];
+    const [bx,by]=spot(14);
+    let off=Math.max(14,...used.filter(u=>u.eastbound===p.eastbound&&near({x:u.bx,y:u.by},bx,by)).map(u=>u.off+17));
+    while(off<99&&used.some(u=>near(u,...spot(off))))off+=17;
+    const [x,y]=spot(off);
+    used.push({x,y,bx,by,off,eastbound:p.eastbound});
     const turn=Math.atan2(dy,dx)*180/Math.PI;
     svg+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><title>${p.route} car ${p.id}</title><path d="M-13-8H6L16 0 6 8H-13Z" transform="rotate(${turn.toFixed(0)})" fill="#14241c" stroke="#fff" stroke-width="1.2"/><text y="3.5" text-anchor="middle" font-size="9.5" font-weight="800" style="fill:#fff">${p.route}</text></g>`;
   }
