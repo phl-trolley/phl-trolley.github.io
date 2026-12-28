@@ -115,6 +115,10 @@ li em{grid-column:2/-1;grid-row:3;margin-top:2px;font-style:normal;font-size:13p
 #map text{fill:var(--ink)}
 #map g{filter:drop-shadow(0 1px 1px rgb(0 0 0/.3))}
 .cap{font-size:13px;padding-top:6px}
+.mapbox{position:relative}
+#map{touch-action:pan-y}
+#map.zoomed{touch-action:none}
+#unzoom{position:absolute;left:16px;top:8px;min-height:34px;padding:0 12px;border:1px solid var(--line);background:var(--sel);color:var(--ink);font-size:13px}
 </style>
 </head>
 <body>
@@ -131,8 +135,8 @@ li em{grid-column:2/-1;grid-row:3;margin-top:2px;font-style:normal;font-size:13p
 <p id="n">Time estimates based on when each trolley entered the portal based on live data. Estimates may be a minute or two early. Not a SEPTA site.<br>Tap a trolley to see its car number. Tap “It’s here” when a trolley pulls in to help check the estimates. Only the station, trolley and time are saved.</p>
 <button id="open">On a trolley? Log your ride</button>
 <h2>Where the trolleys are</h2>
-<svg id="map" viewBox="0 44 360 262" role="img" aria-label="Map of the trolley lines with each trolley's estimated position"></svg>
-<p class="cap">Estimated positions. Each arrow points where that trolley is headed. Your station is circled in orange.</p>
+<div class="mapbox"><svg id="map" viewBox="0 44 360 262" role="img" aria-label="Map of the trolley lines with each trolley's estimated position"></svg><button id="unzoom" hidden>Reset zoom</button></div>
+<p class="cap">Estimated positions. Each arrow points where that trolley is headed. Your station is circled in orange. Pinch with two fingers to zoom.</p>
 </div>
 <div id="ride" hidden>
 <header><h1>Log your ride</h1><button id="back">Arrivals</button></header>
@@ -289,6 +293,38 @@ function places(now){
   }
   return out;
 }
+// Two fingers zoom the map; once zoomed, one finger moves it around. Until
+// then one finger scrolls the page as usual.
+const FULL={x:0,y:44,w:360},TALL=262/360,MOST=5;
+let view={...FULL},grip=null;
+function look(x,y,w){
+  w=Math.min(FULL.w,Math.max(FULL.w/MOST,w));
+  view={w,x:Math.min(FULL.x+FULL.w-w,Math.max(FULL.x,x)),y:Math.min(FULL.y+(FULL.w-w)*TALL,Math.max(FULL.y,y))};
+  $('map').setAttribute('viewBox',`${view.x} ${view.y} ${w} ${w*TALL}`);
+  const zoomed=w<FULL.w-.5;
+  $('map').classList.toggle('zoomed',zoomed);
+  $('unzoom').hidden=!zoomed;
+}
+// The middle of the fingers, as a share of the map's box, and how far apart.
+function fingers(t){
+  const box=$('map').getBoundingClientRect(),a=t[0],b=t[1]||t[0];
+  return {u:((a.clientX+b.clientX)/2-box.left)/box.width,v:((a.clientY+b.clientY)/2-box.top)/box.height,
+    gap:t.length>1?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0};
+}
+function hold(e){ // fingers put down or lifted
+  if(!e.touches.length){grip=null;return}
+  const f=fingers(e.touches);
+  grip={...f,n:e.touches.length,w:view.w,px:view.x+f.u*view.w,py:view.y+f.v*view.w*TALL};
+}
+function move(e){
+  if(!grip||(e.touches.length<2&&view.w>=FULL.w-.5))return;
+  e.preventDefault();
+  if(Math.min(e.touches.length,2)!==Math.min(grip.n,2))return hold(e);
+  const f=fingers(e.touches);
+  const w=Math.min(FULL.w,Math.max(FULL.w/MOST,f.gap&&grip.gap?grip.w*grip.gap/f.gap:grip.w));
+  look(grip.px-f.u*w,grip.py-f.v*w*TALL,w); // the spot under the fingers stays there
+}
+
 function drawMap(){
   if(!data){$('map').innerHTML='';return}
   const line=(pts,w)=>`<polyline points="${pts.join(' ')}" fill="none" stroke="#4c7f20" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -380,6 +416,10 @@ $('p').onchange=()=>{at=+$('p').value;choose()};
 $('e').onclick=()=>{dir='e';choose()};
 $('w').onclick=()=>{dir='w';choose()};
 $('r').onclick=refresh;
+for(const k of ['touchstart','touchend','touchcancel'])$('map').addEventListener(k,hold,{passive:true});
+$('map').addEventListener('touchmove',move,{passive:false});
+$('map').addEventListener('gesturestart',e=>e.preventDefault()); // Safari's own page zoom
+$('unzoom').onclick=()=>look(FULL.x,FULL.y,FULL.w);
 $('l').onclick=$('g').onclick=$('l').onkeydown=$('g').onkeydown=unfold;
 $('h').onclick=()=>{unfolded=!unfolded;draw()};
 addEventListener('online',send);
