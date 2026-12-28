@@ -113,7 +113,7 @@ li em{grid-column:2/-1;grid-row:3;margin-top:2px;font-style:normal;font-size:13p
 #l li:first-child em{color:#fff}
 #map{display:block;width:calc(100% - 16px);height:auto;margin:0 8px;border-radius:18px;background:var(--sel);font-size:10px}
 #map text{fill:var(--ink)}
-#map g{filter:drop-shadow(0 1px 1px rgb(0 0 0/.3))}
+#map g.car{filter:drop-shadow(0 1px 1px rgb(0 0 0/.3))}
 .cap{font-size:13px;padding-top:6px}
 .mapbox{position:relative}
 #map{touch-action:pan-y}
@@ -135,7 +135,7 @@ li em{grid-column:2/-1;grid-row:3;margin-top:2px;font-style:normal;font-size:13p
 <p id="n">Time estimates based on when each trolley entered the portal based on live data. Estimates may be a minute or two early. Not a SEPTA site.<br>Tap a trolley to see its car number. Tap “It’s here” when a trolley pulls in to help check the estimates. Only the station, trolley and time are saved.</p>
 <button id="open">On a trolley? Log your ride</button>
 <h2>Where the trolleys are</h2>
-<div class="mapbox"><svg id="map" viewBox="0 44 360 262" role="img" aria-label="Map of the trolley lines with each trolley's estimated position"></svg><button id="unzoom" hidden>Reset zoom</button></div>
+<div class="mapbox"><svg id="map" viewBox="0 96 360 216" role="img" aria-label="Map of the trolley lines with each trolley's estimated position"></svg><button id="unzoom" hidden>Reset zoom</button></div>
 <p class="cap">Estimated positions. Each arrow points where that trolley is headed. Your station is circled in orange. Pinch with two fingers to zoom.</p>
 </div>
 <div id="ride" hidden>
@@ -295,7 +295,7 @@ function places(now){
 }
 // Two fingers zoom the map; once zoomed, one finger moves it around. Until
 // then one finger scrolls the page as usual.
-const FULL={x:0,y:44,w:360},TALL=262/360,MOST=5;
+const FULL={x:0,y:96,w:360},TALL=216/360,MOST=5;
 let view={...FULL},grip=null;
 function look(x,y,w){
   w=Math.min(FULL.w,Math.max(FULL.w/MOST,w));
@@ -329,13 +329,10 @@ function drawMap(){
   if(!data){$('map').innerHTML='';return}
   const line=(pts,w)=>`<polyline points="${pts.join(' ')}" fill="none" stroke="#4c7f20" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
   let svg=line([8,7,6,5,4,3,2,1,0].map(s=>PT[s]),9)+line([PT[9],PT[5]],6);
+  // Each station is a circle with its street number inside.
   PT.forEach(([x,y],s)=>{
-    svg+=`<circle cx="${x}" cy="${y}" r="${s==at?7:4}" fill="#fff" stroke="${s==at?'#d9480f':'#2f5412'}" stroke-width="${s==at?3.5:1.5}"/>`;
-    const name=['13th St','15th St','19th St','22nd St','30th St','33rd St','36th-Sansom','37th-Spruce','40th St Portal','36th St Portal'][s];
-    const bold=s==at?' font-weight="800"':'';
-    svg+=s<6?`<text transform="translate(${x-2} ${y-64}) rotate(-55)"${bold}>${name}</text>`
-      :s===9?`<text x="${x}" y="${y-27}" text-anchor="middle"${bold}>${name}</text>`
-      :`<text x="${x+27}" y="${y+13}"${bold}>${name}</text>`;
+    const here=s==at;
+    svg+=`<g><title>${NAMES[s]}</title><circle cx="${x}" cy="${y}" r="${here?11.5:10}" fill="#fff" stroke="${here?'#d9480f':'#2f5412'}" stroke-width="${here?3.5:1.8}"/><text x="${x}" y="${y+3.4}" text-anchor="middle" font-size="10" font-weight="800" style="fill:#14241c">${[13,15,19,22,30,33,36,37,40,36][s]}</text></g>`;
   });
   // Trolleys keep to the right of the line. When bunched, the one in front sits
   // closest to it and each one following is a step farther out.
@@ -343,13 +340,13 @@ function drawMap(){
   for(const p of places(Date.now()/1000).sort((a,b)=>b.ahead-a.ahead)){
     const len=Math.hypot(...p.toward)||1,dx=p.toward[0]/len,dy=p.toward[1]/len;
     const spot=off=>[p.at[0]-dy*off,p.at[1]+dx*off];
-    const [bx,by]=spot(14);
-    let off=Math.max(14,...used.filter(u=>u.eastbound===p.eastbound&&near({x:u.bx,y:u.by},bx,by)).map(u=>u.off+17));
-    while(off<99&&used.some(u=>near(u,...spot(off))))off+=17;
+    const [bx,by]=spot(19);
+    let off=Math.max(19,...used.filter(u=>u.eastbound===p.eastbound&&near({x:u.bx,y:u.by},bx,by)).map(u=>u.off+17));
+    while(off<104&&used.some(u=>near(u,...spot(off))))off+=17;
     const [x,y]=spot(off);
     used.push({x,y,bx,by,off,eastbound:p.eastbound});
     const turn=Math.atan2(dy,dx)*180/Math.PI;
-    svg+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><title>${p.route} car ${p.id}</title><path d="M13 0 6.4-4.8A8 8 0 1 0 6.4 4.8Z" transform="rotate(${turn.toFixed(0)})" fill="#1f3a12" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><text y="2.9" text-anchor="middle" font-size="8" font-weight="800" style="fill:#fff">${p.route}</text></g>`;
+    svg+=`<g class="car" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><title>${p.route} car ${p.id}</title><path d="M13 0 6.4-4.8A8 8 0 1 0 6.4 4.8Z" transform="rotate(${turn.toFixed(0)})" fill="#1f3a12" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><text y="2.9" text-anchor="middle" font-size="8" font-weight="800" style="fill:#fff">${p.route}</text></g>`;
   }
   $('map').innerHTML=svg;
 }
