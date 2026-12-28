@@ -3,26 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#14241c">
+<meta name="theme-color" content="#4c7f20">
 <title>Next Trolley</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="preconnect" href="https://script.google.com">
 <style>
-:root{--bg:#f3f5f1;--ink:#14241c;--dim:#55645b;--line:#d5dbd4;--go:#2f6b12;--gone:#b3261e;--sel:#fff}
+:root{--font:ui-rounded,'SF Pro Rounded',Nunito,system-ui,sans-serif;--bg:#eef4e8;--ink:#14241c;--dim:#55645b;--line:#d5dbd4;--go:#2f6b12;--gone:#b3261e;--sel:#fff}
 @media(prefers-color-scheme:dark){:root{--bg:#0e1712;--ink:#eef3ee;--dim:#9dada3;--line:#26332b;--go:#9fd67a;--gone:#ff8f85;--sel:#1a2720}}
 *{box-sizing:border-box}
-body{margin:0 auto;max-width:34rem;background:var(--bg);color:var(--ink);font:17px/1.35 system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+body{margin:0 auto;max-width:34rem;background:var(--bg);color:var(--ink);font:17px/1.35 var(--font);padding-bottom:env(safe-area-inset-bottom)}
 header{position:sticky;top:0;background:#14241c;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 12px}
 .pick{display:block;position:relative;border:1.5px solid #9db8a9;border-radius:10px;background:#274136;padding:6px 46px 4px 12px;cursor:pointer}
 .pick span{display:block;font-size:12px;color:#c5d6cc}
 .pick::after{content:"";position:absolute;right:18px;top:50%;width:11px;height:11px;margin-top:-10px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg);pointer-events:none}
 .pick:focus-within{outline:3px solid #f0a92e;outline-offset:2px}
-select{width:100%;min-height:36px;border:0;background:transparent;color:#fff;font:700 22px system-ui,sans-serif;padding:0;appearance:none;-webkit-appearance:none;text-overflow:ellipsis;cursor:pointer}
+select{width:100%;min-height:36px;border:0;background:transparent;color:#fff;font:700 22px var(--font);padding:0;appearance:none;-webkit-appearance:none;text-overflow:ellipsis;cursor:pointer}
 option{color:#14241c;background:#fff}
 option{font-size:17px}
 .dir{display:flex;gap:8px;margin-top:8px}
-button{font:600 16px system-ui,sans-serif;min-height:46px;border-radius:8px;cursor:pointer}
+button{font:600 16px var(--font);min-height:46px;border-radius:8px;cursor:pointer}
 .dir button{flex:1;border:1px solid #5d7267;background:none;color:#fff}
 .dir button[aria-pressed=true]{background:#fff;color:#14241c;border-color:#fff}
 :focus-visible{outline:3px solid #f0a92e;outline-offset:2px}
@@ -34,7 +34,7 @@ li{display:grid;grid-template-columns:46px 1fr auto auto;gap:2px 12px;align-item
 b{grid-row:span 2;background:#3f7206;color:#fff;border-radius:6px;text-align:center;font-size:19px;line-height:36px}
 small{grid-column:2/4;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
 strong{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
-strong i{font:500 15px system-ui,sans-serif;color:var(--dim)}
+strong i{font:500 15px var(--font);color:var(--dim)}
 .now{color:var(--go)}
 h2{margin:0;padding:10px 16px 6px;font-size:14px;color:var(--dim)}
 #g li{padding-top:7px;padding-bottom:7px;color:var(--dim)}
@@ -58,7 +58,7 @@ a{color:inherit}
 .row button[aria-pressed=true]{background:#3f7206;border-color:#3f7206;color:#fff}
 .row button:disabled{opacity:.45;cursor:default}
 .row button[aria-pressed=true]:disabled{opacity:1}
-#car{flex:1;min-width:0;min-height:46px;border:1px solid var(--line);border-radius:8px;background:var(--sel);color:var(--ink);font:600 18px system-ui,sans-serif;padding:0 12px}
+#car{flex:1;min-width:0;min-height:46px;border:1px solid var(--line);border-radius:8px;background:var(--sel);color:var(--ink);font:600 18px var(--font);padding:0 12px}
 #stops{padding:12px 16px 0}
 #stops button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:56px;margin-bottom:8px;border:1px solid var(--line);background:var(--sel);color:var(--ink);text-align:left;padding:8px 14px}
 #stops button span{font-weight:500;font-size:13px;color:var(--dim);white-space:nowrap}
@@ -66,13 +66,40 @@ a{color:inherit}
 #stops button.next span{color:#fff}
 #stops button.done{border-color:var(--go)}
 #stops button.done span{color:var(--go)}
+/* Look borrowed from the Transit app: rounded type, white cards on pale green,
+   and the next trolley on a solid green card. */
+header{background:#4c7f20}
+#ride header{background:#4c7f20}
+.pick{background:#3f6b19;border-color:#cfe3bd}
+.pick span{color:#e3efd9}
+.dir button,#back{border-color:#b9d3a3;border-radius:23px}
+.dir button{font-size:18px;font-weight:700}
+.dir button[aria-pressed=true]{color:#35590f}
+button,#car{border-radius:14px}
+ol{border-top:0}
+li{margin:0 8px 8px;padding:10px 12px;border:0;border-radius:18px;background:var(--sel);gap:2px 10px;grid-template-columns:44px 1fr auto auto}
+b{background:#4c7f20;border-radius:10px;font-weight:800}
+li>span{font-weight:700}
+strong{font-size:28px;font-weight:800;color:var(--go)}
+.now{color:var(--go)}
+h2{font-size:15px;font-weight:800}
+#g li{padding-top:6px;padding-bottom:6px;margin-bottom:5px;background:none;border:1px solid var(--line);border-radius:14px}
+#l li:first-child{background:#4c7f20;color:#fff;padding-top:16px;padding-bottom:16px}
+#l li:first-child>span{font-size:20px}
+#l li:first-child b{background:#fff;color:#35590f}
+#l li:first-child strong{color:#fff;font-size:40px;line-height:1.1}
+#l li:first-child strong i,#l li:first-child small{color:#fff}
+#l li:first-child button{background:#fff;border-color:#fff;color:#35590f}
+#l li:first-child button.sent{opacity:.75}
+.row button[aria-pressed=true],#stops button.next{background:#4c7f20;border-color:#4c7f20}
+#stops button{border-radius:18px;font-weight:700}
 </style>
 </head>
 <body>
 <div id="main">
 <header>
 <label class="pick"><span>Station · tap to change</span><select id="p"></select></label>
-<div class="dir"><button id="e">Eastbound</button><button id="w">Westbound</button></div>
+<div class="dir"><button id="e">→ Eastbound</button><button id="w">← Westbound</button></div>
 </header>
 <div id="s"><span id="m" role="status">Loading…</span><button id="r">Refresh</button></div>
 <h2 id="h" hidden>Passed (estimated)</h2>
@@ -85,7 +112,7 @@ a{color:inherit}
 <div id="ride" hidden>
 <header><h1>Log your ride</h1><button id="back">Arrivals</button></header>
 <p>Tap each station as your trolley pulls in. It works with no signal: times are kept on your phone and sent later.</p>
-<div class="row" id="rd"><button data-v="e">Eastbound</button><button data-v="w">Westbound</button></div>
+<div class="row" id="rd"><button data-v="e">→ Eastbound</button><button data-v="w">← Westbound</button></div>
 <div class="row" id="rl"><button data-v="T1">T1</button><button data-v="T2">T2</button><button data-v="T3">T3</button><button data-v="T4">T4</button><button data-v="T5">T5</button></div>
 <div class="row"><input id="car" inputmode="numeric" maxlength="4" placeholder="Car number (if you can see it)" aria-label="Car number, optional"></div>
 <div id="stops"></div>
