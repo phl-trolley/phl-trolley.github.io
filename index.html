@@ -111,6 +111,9 @@ li em{grid-column:2/-1;grid-row:3;margin-top:2px;font-style:normal;font-size:13p
 #l li:first-child{padding-top:10px;padding-bottom:10px}
 #l li:first-child strong{font-size:34px}
 #l li:first-child em{color:#fff}
+#map{display:block;width:calc(100% - 16px);height:auto;margin:0 8px;border-radius:18px;background:var(--sel);font-size:10px}
+#map text{fill:var(--ink)}
+.cap{font-size:13px;padding-top:6px}
 </style>
 </head>
 <body>
@@ -126,6 +129,9 @@ li em{grid-column:2/-1;grid-row:3;margin-top:2px;font-style:normal;font-size:13p
 <ol id="l"></ol>
 <p id="n">Time estimates based on when each trolley entered the portal based on live data. Estimates may be a minute or two early. Not a SEPTA site.<br>Tap a trolley to see its car number. Tap “It’s here” when a trolley pulls in to help check the estimates. Only the station, trolley and time are saved.</p>
 <button id="open">On a trolley? Log your ride</button>
+<h2>Where the trolleys are</h2>
+<svg id="map" viewBox="0 62 360 290" role="img" aria-label="Map of the trolley lines with each trolley's estimated position"></svg>
+<p class="cap">Estimated positions. Each arrow points where that trolley is headed. Your station is circled in orange.</p>
 </div>
 <div id="ride" hidden>
 <header><h1>Log your ride</h1><button id="back">Arrivals</button></header>
@@ -229,8 +235,86 @@ function soonest(r){
   return Math.min(r[6]??r[3],r[2]+later);
 }
 
+// The map: the five trolley lines only, with an arrow for each trolley where it
+// probably is now, worked out from the likeliest time at each station.
+const PT=[[337,170],[303,170],[270,170],[237,170],[205,170],[170,180],[140,210],[110,240],[80,270],[125,150]];
+const END={T1:[125,92],T2:[16,270],T3:[24,322],T4:[60,334],T5:[100,334]};
+const chain=route=>route==='T1'?[9,5,4,3,2,1,0]:[8,7,6,5,4,3,2,1,0]; // portal to 13th St
+const lerp=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
+function places(now){
+  const cars={};
+  const car=(id,route)=>cars[id]=cars[id]||{id,route,e:{},w:{},went:null};
+  for(const d of ['e','w'])for(let s=0;s<10;s++){
+    for(const r of (data['p'+d]&&data['p'+d][s])||[])car(r[3],r[0])[d][s]=data.t+r[2];
+    for(const r of data[d][s]||[]){
+      if(!r[4])continue;
+      const c=car(r[4],r[0]);
+      c[d][s]=data.t+(r[6]??r[2]);
+      if(r[5]!=null)c.went=data.t+r[5];
+    }
+  }
+  const out=[];
+  for(const c of Object.values(cars)){
+    const east=chain(c.route),west=[...east].reverse(),portal=east[0];
+    // Times long past belong to an earlier trip.
+    const since=Math.max(now-1500,c.went?c.went-60:0);
+    const fresh=(t,s)=>t[s]!=null&&(t[s]>now||t[s]>=since)?t[s]:null;
+    // Where the car is between the stations of one leg, if it has any left.
+    const leg=(path,times)=>{
+      const i=path.findIndex(s=>fresh(times,s)>now);
+      if(i<1)return i;
+      const a=path[i-1],b=path[i],to=times[b];
+      const from=fresh(times,a)??(i===1&&c.went)??to-90;
+      return {at:lerp(PT[a],PT[b],Math.min(1,Math.max(0,(now-from)/Math.max(1,to-from)))),
+        toward:[PT[b][0]-PT[a][0],PT[b][1]-PT[a][1]]};
+    };
+    const inward=[PT[portal][0]-END[c.route][0],PT[portal][1]-END[c.route][1]];
+    let p=leg(east,c.e);
+    if(p===0){ // still on the street, coming in
+      const wait=c.e[portal]-now;
+      p=wait<=600?{at:lerp(PT[portal],END[c.route],Math.max(.15,wait/600)),toward:inward}:null;
+    }else if(p===-1){
+      p=leg(west,c.w);
+      if(p===0)p={at:PT[0],toward:[-1,0]}; // turning round at 13th St
+      else if(p===-1){ // out of the tunnel a short while ago
+        const gone=now-(fresh(c.w,portal)??-1e9);
+        p=gone<=240?{at:lerp(PT[portal],END[c.route],Math.max(.15,gone/240)),toward:[-inward[0],-inward[1]]}:null;
+      }
+    }
+    if(p)out.push({...p,id:c.id,route:c.route});
+  }
+  return out;
+}
+function drawMap(){
+  if(!data){$('map').innerHTML='';return}
+  const line=(pts,w)=>`<polyline points="${pts.join(' ')}" fill="none" stroke="#4c7f20" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let svg=line([8,7,6,5,4,3,2,1,0].map(s=>PT[s]),9)+line([PT[9],PT[5]],6)+line([END.T1,PT[9]],4)
+    +['T2','T3','T4','T5'].map(r=>line([PT[8],END[r]],4)).join('')
+    +Object.entries(END).map(([r,[x,y]])=>`<text x="${x}" y="${r==='T1'?y-6:r==='T2'?y-8:y+13}" text-anchor="middle" font-weight="800">${r}</text>`).join('');
+  PT.forEach(([x,y],s)=>{
+    svg+=`<circle cx="${x}" cy="${y}" r="${s==at?7:4}" fill="#fff" stroke="${s==at?'#d9480f':'#2f5412'}" stroke-width="${s==at?3.5:1.5}"/>`;
+    const name=['13th St','15th St','19th St','22nd St','30th St','33rd St','36th-Sansom','37th-Spruce','40th St Portal','36th St Portal'][s];
+    const bold=s==at?' font-weight="800"':'';
+    svg+=s<6?`<text transform="translate(${x-2} ${y-46}) rotate(-55)"${bold}>${name}</text>`
+      :s===9?`<text x="${x-9}" y="${y+4}" text-anchor="end"${bold}>${name}</text>`
+      :`<text x="${x+42}" y="${y+18}"${bold}>${name}</text>`;
+  });
+  // Trolleys keep to the right of the line, and stack outward when bunched.
+  const used=[];
+  for(const p of places(Date.now()/1000).sort((a,b)=>a.route.localeCompare(b.route))){
+    const len=Math.hypot(...p.toward)||1,dx=p.toward[0]/len,dy=p.toward[1]/len;
+    let off=14,x,y;
+    do{x=p.at[0]-dy*off;y=p.at[1]+dx*off;off+=17}while(off<90&&used.some(u=>Math.abs(u[0]-x)<28&&Math.abs(u[1]-y)<16));
+    used.push([x,y]);
+    const turn=Math.atan2(dy,dx)*180/Math.PI;
+    svg+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><title>${p.route} car ${p.id}</title><path d="M-13-8H6L16 0 6 8H-13Z" transform="rotate(${turn.toFixed(0)})" fill="#14241c" stroke="#fff" stroke-width="1.2"/><text y="3.5" text-anchor="middle" font-size="9.5" font-weight="800" style="fill:#fff">${p.route}</text></g>`;
+  }
+  $('map').innerHTML=svg;
+}
+
 function draw(){
   $('p').value=at;
+  drawMap();
   $('e').setAttribute('aria-pressed',dir==='e');
   $('w').setAttribute('aria-pressed',dir==='w');
   const now=Date.now()/1000,age=data?Math.round((now-data.t)/60):0,old=age>=3;
