@@ -30,7 +30,7 @@ button{font:600 16px system-ui,sans-serif;min-height:46px;border-radius:8px;curs
 #s.old{color:var(--ink);background:#f0a92e33}
 #r{border:1px solid var(--line);background:var(--sel);color:var(--ink);padding:0 16px}
 ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
-li{display:grid;grid-template-columns:46px 1fr auto;gap:2px 12px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--line)}
+li{display:grid;grid-template-columns:46px 1fr auto auto;gap:2px 12px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--line)}
 b{grid-row:span 2;background:#3f7206;color:#fff;border-radius:6px;text-align:center;font-size:19px;line-height:36px}
 small{grid-column:2/4;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
 strong{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -41,9 +41,10 @@ h2{margin:0;padding:10px 16px 6px;font-size:14px;color:var(--dim)}
 #g strong{font-size:18px;color:var(--gone)}
 #g strong i{color:inherit;font-size:14px}
 #n{font-size:12px}
-li small{grid-column:2/4}
-li.here small{grid-column:2}
-li button{grid-column:3;justify-self:end;min-height:40px;padding:0 12px;border:1px solid var(--go);background:var(--sel);color:var(--go);font-size:14px;white-space:nowrap}
+li strong{grid-column:3/-1;grid-row:1;justify-self:end}
+li small{grid-column:2/-1;grid-row:2}
+li.here strong{grid-column:3}
+li button{grid-column:4;grid-row:1;min-height:36px;padding:0 10px;border:1px solid var(--go);background:var(--sel);color:var(--go);font-size:14px;white-space:nowrap}
 li button.sent{border-color:var(--line);color:var(--dim);cursor:default}
 p{margin:0;padding:14px 16px;color:var(--dim);font-size:15px}
 a{color:inherit}
@@ -181,7 +182,7 @@ function draw(){
     const car=r[4]?'Car '+r[4]+(ago==null?'':ago<2?' · at the portal':` · entered portal ${ago} min ago`):'';
     // One big countdown, to the early end; the full range goes underneath.
     const eta=min?min+' <i>min</i>':'Now';
-    const range=max>min?`${min||'Now'}–${max} min`:'';
+    const range=max>min?`ETA ${min||'Now'}–${max} min`:'';
     const near=r[4]&&min<=10; // close enough to be the one pulling in
     return `<li class="${near?'here':''}"><b>${r[0]}</b><span>${to}</span><strong class="${min?'':'now'}">${eta}</strong><small>${[range,car].filter(Boolean).join(' · ')}</small>${near?button(r[4]):''}</li>`;
   }).join('')||(data?'<p>'+(dir==='e'&&!at?'Eastbound trolleys end here. Switch to Westbound to see departures.':'No live trolleys headed here right now.')+'</p>':'');
