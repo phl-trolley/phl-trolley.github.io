@@ -14,7 +14,12 @@
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:34rem;background:var(--bg);color:var(--ink);font:17px/1.35 system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
 header{position:sticky;top:0;background:#14241c;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 12px}
-select{width:100%;min-height:48px;border:0;background:#14241c;color:#fff;font:700 24px system-ui,sans-serif;padding:0}
+.pick{display:block;position:relative;border:1.5px solid #9db8a9;border-radius:10px;background:#274136;padding:6px 46px 4px 12px;cursor:pointer}
+.pick span{display:block;font-size:12px;color:#c5d6cc}
+.pick::after{content:"";position:absolute;right:18px;top:50%;width:11px;height:11px;margin-top:-10px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg);pointer-events:none}
+.pick:focus-within{outline:3px solid #f0a92e;outline-offset:2px}
+select{width:100%;min-height:36px;border:0;background:transparent;color:#fff;font:700 22px system-ui,sans-serif;padding:0;appearance:none;-webkit-appearance:none;text-overflow:ellipsis;cursor:pointer}
+option{color:#14241c;background:#fff}
 option{font-size:17px}
 .dir{display:flex;gap:8px;margin-top:8px}
 button{font:600 16px system-ui,sans-serif;min-height:46px;border-radius:8px;cursor:pointer}
@@ -42,11 +47,30 @@ li button{grid-column:3;justify-self:end;min-height:40px;padding:0 12px;border:1
 li button.sent{border-color:var(--line);color:var(--dim);cursor:default}
 p{margin:0;padding:14px 16px;color:var(--dim);font-size:15px}
 a{color:inherit}
+[hidden]{display:none!important}
+#open{display:block;margin:4px auto 24px;border:0;background:none;color:var(--dim);font-weight:500;font-size:14px;text-decoration:underline;padding:0 16px}
+#ride h1{margin:0;padding:6px 16px;font-size:22px}
+#ride header{display:flex;align-items:center;justify-content:space-between;padding-right:8px}
+#back{border:1px solid #5d7267;background:none;color:#fff;padding:0 14px}
+.row{display:flex;gap:8px;padding:10px 16px 0;align-items:center}
+.row button{flex:1;border:1px solid var(--line);background:var(--sel);color:var(--ink)}
+.row button[aria-pressed=true]{background:#3f7206;border-color:#3f7206;color:#fff}
+.row button:disabled{opacity:.45;cursor:default}
+.row button[aria-pressed=true]:disabled{opacity:1}
+#car{flex:1;min-width:0;min-height:46px;border:1px solid var(--line);border-radius:8px;background:var(--sel);color:var(--ink);font:600 18px system-ui,sans-serif;padding:0 12px}
+#stops{padding:12px 16px 0}
+#stops button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:56px;margin-bottom:8px;border:1px solid var(--line);background:var(--sel);color:var(--ink);text-align:left;padding:8px 14px}
+#stops button span{font-weight:500;font-size:13px;color:var(--dim);white-space:nowrap}
+#stops button.next{min-height:88px;font-size:22px;background:#3f7206;border-color:#3f7206;color:#fff}
+#stops button.next span{color:#fff}
+#stops button.done{border-color:var(--go)}
+#stops button.done span{color:var(--go)}
 </style>
 </head>
 <body>
+<div id="main">
 <header>
-<select id="p" aria-label="Station"></select>
+<label class="pick"><span>Station · tap to change</span><select id="p"></select></label>
 <div class="dir"><button id="e">Eastbound</button><button id="w">Westbound</button></div>
 </header>
 <div id="s"><span id="m" role="status">Loading…</span><button id="r">Refresh</button></div>
@@ -55,9 +79,22 @@ a{color:inherit}
 <h2 id="u" hidden>Coming up</h2>
 <ol id="l"></ol>
 <p id="n">Time estimates based on when each trolley entered the portal based on live data. Estimates may be a minute or two early. Not a SEPTA site.<br>Tap “It’s here” when a trolley pulls in to help check the estimates. Only the station, trolley and time are saved.</p>
+<button id="open">On a trolley? Log your ride</button>
+</div>
+<div id="ride" hidden>
+<header><h1>Log your ride</h1><button id="back">Arrivals</button></header>
+<p>Tap each station as your trolley pulls in. It works with no signal: times are kept on your phone and sent later.</p>
+<div class="row" id="rd"><button data-v="e">Eastbound</button><button data-v="w">Westbound</button></div>
+<div class="row" id="rl"><button data-v="T1">T1</button><button data-v="T2">T2</button><button data-v="T3">T3</button><button data-v="T4">T4</button><button data-v="T5">T5</button></div>
+<div class="row"><input id="car" inputmode="numeric" maxlength="4" placeholder="Car number (if you can see it)" aria-label="Car number, optional"></div>
+<div id="stops"></div>
+<p id="rs" role="status"></p>
+<div class="row"><button id="again">Start a new ride</button></div>
+<p>Tapped the wrong one? Tap it again within 30 seconds. Only the stations, times, line and car number are saved.</p>
+</div>
 <script>
 const FEED='https://script.google.com/macros/s/AKfycbyDWpwaDRS7n796RVapsjwSO8mk4SLWd60ucR77xHjjkYNgDPUzQIAT-d4ixOj-fEfd/exec';
-const NAMES=['13th St','15th St / City Hall','19th St','22nd St','30th St / Drexel','33rd St','36th-Sansom','37th-Spruce','40th St Portal','36th St Portal (T1)'];
+const NAMES=['13th St','15th St/City Hall','19th St','22nd St','Drexel Station at 30th St','33rd St','36th-Sansom','37th-Spruce','40th St Portal','36th St Portal'];
 const $=id=>document.getElementById(id);
 // Storage can be blocked, so the page works without it.
 const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -81,13 +118,19 @@ function button(car){
   return `<button data-car="${car}" class="${label==='Reported'||label==='Saved'?'sent':''}">${label}</button>`;
 }
 let sending=false;
+// Gives up after 20 seconds, so a dead spot in the tunnel can't jam the queue.
+async function post(body){
+  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),20000);
+  try{return await(await fetch(FEED,{method:'POST',body,signal:stop.signal})).text()}
+  finally{clearTimeout(timer)}
+}
 async function send(){
   if(sending)return;
   sending=true;
   for(const t of taps.filter(t=>!t.done&&Date.now()-t.at>=HOLD)){
     try{
       const body=JSON.stringify({...t.report,ago:Math.round((Date.now()-t.at)/1000)});
-      const answer=await(await fetch(FEED,{method:'POST',body})).text();
+      const answer=await post(body);
       if(answer!=='ok'&&answer!=='bad')break; // try again later
       t.done=true;keep();
     }catch(e){break}
@@ -179,6 +222,89 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
 // or every 15 seconds after a failed try.
 let n=0;
 setInterval(()=>{if(document.hidden)return;send();draw();if(failed||++n%4===0)refresh()},15000);
+// The ride log. Each ride is kept on the phone and its stations are sent half a
+// minute after tapping, or whenever there is next a signal.
+const UNDO=30000,WEEK=7*86400000;
+let rides=[];
+try{rides=JSON.parse(load('rides'))||[]}catch(e){}
+function newRide(d){return{id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),dir:d,route:'',car:'',at:Date.now(),stops:{}}}
+function current(){
+  const r=rides[rides.length-1];
+  const last=r?Math.max(r.at,...Object.values(r.stops).map(x=>x.t)):0;
+  if(!r||r.over||Date.now()-last>3600000)rides.push(newRide(r&&Date.now()-last<3600000?r.dir:dir));
+  return rides[rides.length-1];
+}
+const waiting=r=>Object.values(r.stops).filter(x=>!x.sent).length;
+function keepRides(){
+  rides=rides.filter((r,i)=>i===rides.length-1||(waiting(r)&&Date.now()-r.at<WEEK));
+  save('rides',JSON.stringify(rides));
+}
+// The stations in the order this trolley reaches them.
+const order=r=>{const east=r.route==='T1'?[9,5,4,3,2,1,0]:[8,7,6,5,4,3,2,1,0];return r.dir==='e'?east:east.reverse()};
+function drawRide(){
+  if($('ride').hidden)return;
+  const r=current(),n=Object.keys(r.stops).length;
+  for(const b of $('rd').children){b.setAttribute('aria-pressed',b.dataset.v===r.dir);b.disabled=n>0}
+  for(const b of $('rl').children){b.setAttribute('aria-pressed',b.dataset.v===r.route);b.disabled=n>0}
+  if(document.activeElement!==$('car'))$('car').value=r.car;
+  const list=order(r),reached=Math.max(-1,...list.map((s,i)=>r.stops[s]?i:-1));
+  $('stops').innerHTML=!r.route?'<p>Choose your line to see the stations.</p>':list.map((s,i)=>{
+    const x=r.stops[s];
+    const note=x?clock(x.t/1000)+(x.sent?' · sent':Date.now()-x.t<UNDO?' · tap to undo':' · saved'):i===reached+1?'Tap as you pull in':'';
+    return `<button data-s="${s}" class="${x?'done':i===reached+1?'next':''}">${NAMES[s]}<span>${note}</span></button>`;
+  }).join('');
+  const left=rides.reduce((a,r)=>a+waiting(r),0);
+  $('rs').textContent=left?`${left} station time${left>1?'s':''} waiting to send. Keep this page open, or come back to it when you have signal.`:n?'All sent. Thank you!':'';
+}
+let sendingRides=false;
+async function sendRides(){
+  if(sendingRides)return;
+  sendingRides=true;
+  for(const r of rides){
+    const due=Object.entries(r.stops).filter(([s,x])=>!x.sent&&Date.now()-x.t>=UNDO);
+    if(!due.length||!r.route)continue;
+    try{
+      const stops=due.map(([s,x])=>({station:+s,ago:Math.round((Date.now()-x.t)/1000)}));
+      const answer=await post(JSON.stringify({kind:'ride',ride:r.id,dir:r.dir,route:r.route,car:/^\d{4}$/.test(r.car)?r.car:'',stops}));
+      if(answer!=='ok'&&answer!=='bad')break;
+      due.forEach(([s,x])=>x.sent=true);keepRides();
+    }catch(e){break}
+  }
+  sendingRides=false;drawRide();
+}
+function show(){
+  const riding=location.hash==='#ride';
+  $('main').hidden=riding;$('ride').hidden=!riding;
+  drawRide();
+}
+$('open').onclick=()=>{location.hash='ride';scrollTo(0,0)};
+$('back').onclick=()=>{history.replaceState(null,'','#'+at+dir);show();draw()};
+$('rd').onclick=$('rl').onclick=e=>{
+  const b=e.target.closest('button'),r=current();
+  if(!b||b.disabled)return;
+  if(b.parentNode.id==='rd')r.dir=b.dataset.v;else r.route=b.dataset.v;
+  keepRides();drawRide();
+};
+$('car').oninput=()=>{current().car=$('car').value.replace(/\D/g,'');keepRides()};
+$('stops').onclick=e=>{
+  const b=e.target.closest('button[data-s]');
+  if(!b)return;
+  const r=current(),s=b.dataset.s,x=r.stops[s];
+  if(!x){r.stops[s]={t:Date.now()};setTimeout(sendRides,UNDO+500)}
+  else if(!x.sent&&Date.now()-x.t<UNDO)delete r.stops[s];
+  keepRides();drawRide();
+};
+$('again').onclick=()=>{
+  const r=current();
+  if(Object.keys(r.stops).length){r.over=true;current();keepRides()}
+  drawRide();scrollTo(0,0);
+};
+addEventListener('hashchange',show);
+addEventListener('online',sendRides);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){sendRides();drawRide()}});
+setInterval(()=>{if(!document.hidden){sendRides();drawRide()}},10000);
+show();
+sendRides();
 refresh();
 send();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
