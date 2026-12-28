@@ -36,6 +36,10 @@ h2{margin:0;padding:10px 16px 6px;font-size:14px;color:var(--dim)}
 #g strong{font-size:18px;color:var(--gone)}
 #g strong i{color:inherit;font-size:14px}
 #n{font-size:12px}
+li small{grid-column:2/4}
+li.here small{grid-column:2}
+li button{grid-column:3;justify-self:end;min-height:40px;padding:0 12px;border:1px solid var(--go);background:var(--sel);color:var(--go);font-size:14px;white-space:nowrap}
+li button.sent{border-color:var(--line);color:var(--dim);cursor:default}
 p{margin:0;padding:14px 16px;color:var(--dim);font-size:15px}
 a{color:inherit}
 </style>
@@ -50,7 +54,7 @@ a{color:inherit}
 <ol id="g"></ol>
 <h2 id="u" hidden>Coming up</h2>
 <ol id="l"></ol>
-<p id="n">Time estimates based on when each trolley entered the portal based on live data. Estimates may be a minute or two early. Not a SEPTA site.</p>
+<p id="n">Time estimates based on when each trolley entered the portal based on live data. Estimates may be a minute or two early. Not a SEPTA site.<br>Tap “It’s here” when a trolley pulls in to help check the estimates. Only the station, trolley and time are saved.</p>
 <script>
 const FEED='https://script.google.com/macros/s/AKfycbyDWpwaDRS7n796RVapsjwSO8mk4SLWd60ucR77xHjjkYNgDPUzQIAT-d4ixOj-fEfd/exec';
 const NAMES=['13th St','15th St / City Hall','19th St','22nd St','30th St / Drexel','33rd St','36th-Sansom','37th-Spruce','40th St Portal','36th St Portal (T1)'];
@@ -64,6 +68,52 @@ try{data=JSON.parse(load('data'))}catch(e){}
 $('p').innerHTML=NAMES.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
 
 function clock(t){return new Date(t*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+
+// "It's here" taps. Each waits a few seconds so a mis-tap can be undone, and
+// is kept on the phone until there is signal to send it.
+let taps=[];
+try{taps=JSON.parse(load('taps'))||[]}catch(e){}
+const HOLD=8000,keep=()=>{taps=taps.filter(t=>Date.now()-t.at<3600000);save('taps',JSON.stringify(taps))};
+const keyOf=car=>dir+at+car;
+function button(car){
+  const t=taps.find(t=>t.key===keyOf(car)&&Date.now()-t.at<1800000);
+  const label=!t?'It\u2019s here':t.done?'Reported':Date.now()-t.at<HOLD?'Undo':'Saved';
+  return `<button data-car="${car}" class="${label==='Reported'||label==='Saved'?'sent':''}">${label}</button>`;
+}
+let sending=false;
+async function send(){
+  if(sending)return;
+  sending=true;
+  for(const t of taps.filter(t=>!t.done&&Date.now()-t.at>=HOLD)){
+    try{
+      const body=JSON.stringify({...t.report,ago:Math.round((Date.now()-t.at)/1000)});
+      const answer=await(await fetch(FEED,{method:'POST',body})).text();
+      if(answer!=='ok'&&answer!=='bad')break; // try again later
+      t.done=true;keep();
+    }catch(e){break}
+  }
+  sending=false;draw();
+}
+function tap(event){
+  const b=event.target.closest('button[data-car]');
+  if(!b||!data)return;
+  const car=b.dataset.car,i=taps.findIndex(t=>t.key===keyOf(car));
+  if(i>=0&&!taps[i].done&&Date.now()-taps[i].at<HOLD){taps.splice(i,1)}
+  else if(i<0||Date.now()-taps[i].at>=1800000){
+    const passed=!!b.closest('#g');
+    const r=((data[dir][at])||[]).find(r=>r[4]===car);
+    const p=((data['p'+dir]&&data['p'+dir][at])||[]).find(r=>r[3]===car);
+    const from=x=>Math.round(data.t+x-Date.now()/1000);
+    const line=b.closest('li').querySelector('b').textContent;
+    const report={station:at,dir,route:line,car,passed};
+    if(r)Object.assign(report,{early:from(r[2]),likely:from(r[6]??r[2]),late:from(r[3])});
+    else if(p)report.likely=from(p[2]);
+    if(i>=0)taps.splice(i,1);
+    taps.push({key:keyOf(car),at:Date.now(),report});
+    setTimeout(send,HOLD+200);
+  }
+  keep();draw();
+}
 
 function draw(){
   $('p').value=at;
@@ -89,7 +139,8 @@ function draw(){
     // One big countdown, to the early end; the full range goes underneath.
     const eta=min?min+' <i>min</i>':'Now';
     const range=max>min?`${min||'Now'}–${max} min`:'';
-    return `<li><b>${r[0]}</b><span>${to}</span><strong class="${min?'':'now'}">${eta}</strong><small>${[range,car].filter(Boolean).join(' · ')}</small></li>`;
+    const near=r[4]&&min<=10; // close enough to be the one pulling in
+    return `<li class="${near?'here':''}"><b>${r[0]}</b><span>${to}</span><strong class="${min?'':'now'}">${eta}</strong><small>${[range,car].filter(Boolean).join(' · ')}</small>${near?button(r[4]):''}</li>`;
   }).join('')||(data?'<p>'+(dir==='e'&&!at?'Eastbound trolleys end here. Switch to Westbound to see departures.':'No live trolleys headed here right now.')+'</p>':'');
   const past=all.filter(over).map(r=>[r[0],r[1],r[6]??r[3],r[4],1]).concat((data&&data['p'+dir]&&data['p'+dir][at])||[])
     .sort((a,b)=>b[2]-a[2]).slice(0,3).reverse(); // latest one sits next to what's coming
@@ -97,7 +148,7 @@ function draw(){
   $('u').hidden=!past.length||!rows.length;
   $('g').innerHTML=past.map(r=>{
     const ago=Math.max(0,Math.round((now-data.t-r[2])/60));
-    return `<li><b>${r[0]}</b><span>${r[1]||'13th St'}</span><strong>${ago?ago+' <i>min ago</i>':'<i>just now</i>'}</strong><small>Car ${r[3]}${r[4]?' · may still be coming':''}</small></li>`;
+    return `<li class="here"><b>${r[0]}</b><span>${r[1]||'13th St'}</span><strong>${ago?ago+' <i>min ago</i>':'<i>just now</i>'}</strong><small>Car ${r[3]}${r[4]?' · may still be coming':''}</small>${button(r[3])}</li>`;
   }).join('');
 }
 
@@ -118,14 +169,18 @@ $('p').onchange=()=>{at=+$('p').value;choose()};
 $('e').onclick=()=>{dir='e';choose()};
 $('w').onclick=()=>{dir='w';choose()};
 $('r').onclick=refresh;
+$('l').onclick=tap;
+$('g').onclick=tap;
+addEventListener('online',send);
 addEventListener('online',refresh);
 addEventListener('hashchange',()=>{const h=/^#(\d)([ew])$/.exec(location.hash);if(h){at=+h[1];dir=h[2];draw()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 // Counts down every 15 seconds for free; asks for new times once a minute,
 // or every 15 seconds after a failed try.
 let n=0;
-setInterval(()=>{if(document.hidden)return;draw();if(failed||++n%4===0)refresh()},15000);
+setInterval(()=>{if(document.hidden)return;send();draw();if(failed||++n%4===0)refresh()},15000);
 refresh();
+send();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
