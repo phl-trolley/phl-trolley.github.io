@@ -195,7 +195,7 @@ function tap(event){
     const from=x=>Math.round(data.t+x-Date.now()/1000);
     const line=b.closest('li').querySelector('b').textContent;
     const report={station:at,dir,route:line,car,passed};
-    if(r)Object.assign(report,{early:from(r[2]),likely:from(r[6]??r[2]),late:from(r[3])});
+    if(r)Object.assign(report,{early:from(soonest(r)),likely:from(r[6]??r[2]),late:from(r[3])});
     else if(p)report.likely=from(p[2]);
     if(i>=0)taps.splice(i,1);
     taps.push({key:keyOf(car),at:Date.now(),report});
@@ -219,6 +219,16 @@ function unfold(event){
 }
 const attrs=k=>`data-k="${k}" tabindex="0" aria-expanded="${opened.has(k)}"`;
 
+// The countdown for a trolley in the tunnel ran early: on Dec 28 none of 144
+// came out ahead of it. So it is set back a minute at the portal, and less the
+// shorter the trip from where the trolley went in. Stations run 13th St first.
+const INTO=[1,.9,.76,.66,.52,.39,.25,.15,0,0],BACK=[0,.09,.22,.33,.47,.6,.75,.86,1,1];
+function soonest(r){
+  if(r[5]==null)return r[2]; // still on the street
+  const later=30*(dir==='e'?INTO[at]:1+BACK[at]);
+  return Math.min(r[6]??r[3],r[2]+later);
+}
+
 function draw(){
   $('p').value=at;
   $('e').setAttribute('aria-pressed',dir==='e');
@@ -235,7 +245,7 @@ function draw(){
   const over=r=>r[5]!=null&&data.t+r[3]<now;
   const rows=all.filter(r=>!over(r)&&data.t+r[3]>now-30).slice(0,10);
   $('l').innerHTML=rows.map((r,i)=>{
-    const min=Math.max(0,Math.floor((data.t+r[2]-now)/60)),max=Math.max(min,Math.round((data.t+r[3]-now)/60));
+    const min=Math.max(0,Math.floor((data.t+soonest(r)-now)/60)),max=Math.max(min,Math.round((data.t+r[3]-now)/60));
     const to=r[1]||'13th-Market';
     // r[4] is the car number, r[5] when it was last seen at the portal.
     const ago=r[5]==null?null:Math.floor((now-data.t-r[5])/60);
