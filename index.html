@@ -230,7 +230,7 @@ function unfold(event){
   const k=li.dataset.k;
   opened.has(k)?opened.delete(k):opened.add(k);
   draw();
-  document.querySelector(`li[data-k="${k}"]`)?.focus();
+  if(event.type==='keydown')document.querySelector(`li[data-k="${k}"]`)?.focus();
 }
 const attrs=k=>`data-k="${k}" tabindex="0" aria-expanded="${opened.has(k)}"`;
 
@@ -401,11 +401,11 @@ function draw(){
   $('h').setAttribute('aria-expanded',unfolded);
   if(past.length){
     const last=past[past.length-1],m=Math.max(0,Math.round((now-data.t-last[2])/60));
-    $('h').innerHTML=`<span>Passed (estimated) · ${last[0]} <em>${m?m+' min ago':'just now'}</em>${last[4]?' · may still be coming':''}</span>`;
+    $('h').innerHTML=`<span>Passed · ${last[0]} <em>${m?m+' min ago':'just now'}</em></span>`;
   }
   $('g').innerHTML=past.map(r=>{
     const ago=Math.max(0,Math.round((now-data.t-r[2])/60));
-    return `<li ${attrs(r[3])} class="here"><b>${r[0]}</b><span>${r[1]||'13th-Market'}</span><strong>${ago?ago+' <i>min ago</i>':'<i>just now</i>'}</strong><small>${r[4]?'may still be coming':''}</small>${button(r[3])}${opened.has(r[3])?`<em>Car ${r[3]}</em>`:''}</li>`;
+    return `<li ${attrs(r[3])} class="here"><b>${r[0]}</b><span>${r[1]||'13th-Market'}</span><strong>${ago?ago+' <i>min ago</i>':'<i>just now</i>'}</strong><small></small>${button(r[3])}${opened.has(r[3])?`<em>Car ${r[3]}</em>`:''}</li>`;
   }).join('');
 }
 
