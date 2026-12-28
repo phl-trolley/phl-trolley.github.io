@@ -25,10 +25,10 @@ button{font:600 16px system-ui,sans-serif;min-height:46px;border-radius:8px;curs
 #s.old{color:var(--ink);background:#f0a92e33}
 #r{border:1px solid var(--line);background:var(--sel);color:var(--ink);padding:0 16px}
 ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
-li{display:grid;grid-template-columns:46px 1fr auto;gap:12px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--line)}
-b{background:#3f7206;color:#fff;border-radius:6px;text-align:center;font-size:19px;line-height:36px}
-small{display:block;color:var(--dim);font-size:15px;font-variant-numeric:tabular-nums}
-strong{font-size:25px;font-variant-numeric:tabular-nums;white-space:nowrap}
+li{display:grid;grid-template-columns:46px 1fr auto;gap:2px 12px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--line)}
+b{grid-row:span 2;background:#3f7206;color:#fff;border-radius:6px;text-align:center;font-size:19px;line-height:36px}
+small{grid-column:2/4;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+strong{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
 strong i{font:500 15px system-ui,sans-serif;color:var(--dim)}
 .now{color:var(--go)}
 p{margin:0;padding:14px 16px;color:var(--dim);font-size:15px}
@@ -69,13 +69,13 @@ function draw(){
     :old?`SEPTA's data is ${age} min old.`:`Updated ${clock(data.t)}`;
   const rows=data&&data[dir][at]?data[dir][at].filter(r=>data.t+r[3]>now-30).slice(0,10):[];
   $('l').innerHTML=rows.map(r=>{
-    const a=data.t+r[2],z=data.t+r[3],min=Math.max(0,Math.floor((a-now)/60));
+    const min=Math.max(0,Math.floor((data.t+r[2]-now)/60)),max=Math.max(min,Math.ceil((data.t+r[3]-now)/60));
     const to=r[1]||'13th St';
     // r[4] is the car number, r[5] when it was last seen at the portal.
     const ago=r[5]==null?null:Math.floor((now-data.t-r[5])/60);
     const car=r[4]?'Car '+r[4]+(ago==null?'':ago<2?' · at the portal':` · entered portal ${ago} min ago`):'';
-    const when=min?clock(a)+(clock(a)===clock(z)?'':' – '+clock(z)):'By '+clock(Math.max(z,now));
-    return `<li><b>${r[0]}</b><span>${to}<small>${when}</small><small>${car}</small></span><strong class="${min?'':'now'}">${min?min+' <i>min</i>':'Now'}</strong></li>`;
+    const eta=max?(min||'Now')+(max>min?'–'+max:'')+' <i>min</i>':'Now';
+    return `<li><b>${r[0]}</b><span>${to}</span><strong class="${min?'':'now'}">${eta}</strong><small>${car}</small></li>`;
   }).join('')||(data?'<p>'+(dir==='e'&&!at?'Eastbound trolleys end here. Switch to Westbound to see departures.':'No live trolleys headed here right now.')+'</p>':'');
 }
 
