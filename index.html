@@ -93,6 +93,11 @@ h2{font-size:15px;font-weight:800}
 #l li:first-child button.sent{opacity:.75}
 .row button[aria-pressed=true],#stops button.next{background:#4c7f20;border-color:#4c7f20}
 #stops button{border-radius:18px;font-weight:700}
+#h{display:flex;justify-content:space-between;align-items:center;gap:8px;width:calc(100% - 16px);margin:0 8px 8px;padding:0 14px;min-height:44px;border:1px solid var(--line);background:none;color:var(--dim);font-size:15px;text-align:left}
+#h em{font-style:normal;color:var(--gone)}
+#h::after{content:"";width:8px;height:8px;margin:0 2px 4px auto;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#h[aria-expanded=true]::after{margin-bottom:-4px;transform:rotate(225deg)}
+#l li[data-k],#g li[data-k]{cursor:pointer}
 </style>
 </head>
 <body>
@@ -102,11 +107,11 @@ h2{font-size:15px;font-weight:800}
 <div class="dir"><button id="e">→ Eastbound</button><button id="w">← Westbound</button></div>
 </header>
 <div id="s"><span id="m" role="status">Loading…</span><button id="r">Refresh</button></div>
-<h2 id="h" hidden>Passed (estimated)</h2>
+<button id="h" hidden aria-expanded="false" aria-controls="g"></button>
 <ol id="g"></ol>
 <h2 id="u" hidden>Coming up</h2>
 <ol id="l"></ol>
-<p id="n">Time estimates based on when each trolley entered the portal based on live data. Estimates may be a minute or two early. Not a SEPTA site.<br>Tap “It’s here” when a trolley pulls in to help check the estimates. Only the station, trolley and time are saved.</p>
+<p id="n">Time estimates based on when each trolley entered the portal based on live data. Estimates may be a minute or two early. Not a SEPTA site.<br>Tap a trolley to see its car number. Tap “It’s here” when a trolley pulls in to help check the estimates. Only the station, trolley and time are saved.</p>
 <button id="open">On a trolley? Log your ride</button>
 </div>
 <div id="ride" hidden>
@@ -186,6 +191,21 @@ function tap(event){
   keep();draw();
 }
 
+// Which trolleys are opened up to show their car, and whether Passed is unfolded.
+const opened=new Set();
+let unfolded=false;
+function unfold(event){
+  if(event.target.closest('button'))return tap(event);
+  const li=event.target.closest('li[data-k]');
+  if(!li||(event.type==='keydown'&&event.key!=='Enter'&&event.key!==' '))return;
+  event.preventDefault();
+  const k=li.dataset.k;
+  opened.has(k)?opened.delete(k):opened.add(k);
+  draw();
+  document.querySelector(`li[data-k="${k}"]`)?.focus();
+}
+const attrs=k=>`data-k="${k}" tabindex="0" aria-expanded="${opened.has(k)}"`;
+
 function draw(){
   $('p').value=at;
   $('e').setAttribute('aria-pressed',dir==='e');
@@ -201,7 +221,7 @@ function draw(){
   // most likely passed. r[6] is its likeliest time.
   const over=r=>r[5]!=null&&data.t+r[3]<now;
   const rows=all.filter(r=>!over(r)&&data.t+r[3]>now-30).slice(0,10);
-  $('l').innerHTML=rows.map(r=>{
+  $('l').innerHTML=rows.map((r,i)=>{
     const min=Math.max(0,Math.floor((data.t+r[2]-now)/60)),max=Math.max(min,Math.round((data.t+r[3]-now)/60));
     const to=r[1]||'13th-Market';
     // r[4] is the car number, r[5] when it was last seen at the portal.
@@ -211,15 +231,22 @@ function draw(){
     const eta=min?min+' <i>min</i>':'Now';
     const range=max>min?`ETA ${min||'Now'}–${max} min`:'';
     const near=r[4]&&min<=10; // close enough to be the one pulling in
-    return `<li class="${near?'here':''}"><b>${r[0]}</b><span>${to}</span><strong class="${min?'':'now'}">${eta}</strong><small>${[range,car].filter(Boolean).join(' · ')}</small>${near?button(r[4]):''}</li>`;
+    const k=r[4]||r[0]+'-'+i;
+    return `<li ${attrs(k)} class="${near?'here':''}"><b>${r[0]}</b><span>${to}</span><strong class="${min?'':'now'}">${eta}</strong><small>${[range,opened.has(k)&&car].filter(Boolean).join(' · ')}</small>${near?button(r[4]):''}</li>`;
   }).join('')||(data?'<p>'+(dir==='e'&&!at?'Eastbound trolleys end here. Switch to Westbound to see departures.':'No live trolleys headed here right now.')+'</p>':'');
   const past=all.filter(over).map(r=>[r[0],r[1],r[6]??r[3],r[4],1]).concat((data&&data['p'+dir]&&data['p'+dir][at])||[])
     .sort((a,b)=>b[2]-a[2]).slice(0,3).reverse(); // latest one sits next to what's coming
   $('h').hidden=!past.length;
-  $('u').hidden=!past.length||!rows.length;
+  $('u').hidden=!unfolded||!past.length||!rows.length;
+  $('g').hidden=!unfolded;
+  $('h').setAttribute('aria-expanded',unfolded);
+  if(past.length){
+    const last=past[past.length-1],m=Math.max(0,Math.round((now-data.t-last[2])/60));
+    $('h').innerHTML=`<span>Passed (estimated) · ${last[0]} <em>${m?m+' min ago':'just now'}</em>${last[4]?' · may still be coming':''}</span>`;
+  }
   $('g').innerHTML=past.map(r=>{
     const ago=Math.max(0,Math.round((now-data.t-r[2])/60));
-    return `<li class="here"><b>${r[0]}</b><span>${r[1]||'13th-Market'}</span><strong>${ago?ago+' <i>min ago</i>':'<i>just now</i>'}</strong><small>Car ${r[3]}${r[4]?' · may still be coming':''}</small>${button(r[3])}</li>`;
+    return `<li ${attrs(r[3])} class="here"><b>${r[0]}</b><span>${r[1]||'13th-Market'}</span><strong>${ago?ago+' <i>min ago</i>':'<i>just now</i>'}</strong><small>${[opened.has(r[3])&&'Car '+r[3],r[4]&&'may still be coming'].filter(Boolean).join(' · ')}</small>${button(r[3])}</li>`;
   }).join('');
 }
 
@@ -240,8 +267,8 @@ $('p').onchange=()=>{at=+$('p').value;choose()};
 $('e').onclick=()=>{dir='e';choose()};
 $('w').onclick=()=>{dir='w';choose()};
 $('r').onclick=refresh;
-$('l').onclick=tap;
-$('g').onclick=tap;
+$('l').onclick=$('g').onclick=$('l').onkeydown=$('g').onkeydown=unfold;
+$('h').onclick=()=>{unfolded=!unfolded;draw()};
 addEventListener('online',send);
 addEventListener('online',refresh);
 addEventListener('hashchange',()=>{const h=/^#(\d)([ew])$/.exec(location.hash);if(h){at=+h[1];dir=h[2];draw()}});
