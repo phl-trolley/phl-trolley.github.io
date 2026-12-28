@@ -95,7 +95,7 @@ a{color:inherit}
 </div>
 <script>
 const FEED='https://script.google.com/macros/s/AKfycbyDWpwaDRS7n796RVapsjwSO8mk4SLWd60ucR77xHjjkYNgDPUzQIAT-d4ixOj-fEfd/exec';
-const NAMES=['13th St','15th St/City Hall','19th St','22nd St','Drexel Station at 30th St','33rd St','36th-Sansom','37th-Spruce','40th St Portal','36th St Portal'];
+const NAMES=['13th St','15th St / City Hall','19th St','22nd St','Drexel Station / 30th St','33rd St','36th-Sansom','37th-Spruce','40th St Portal','36th St Portal'];
 const $=id=>document.getElementById(id);
 // Storage can be blocked, so the page works without it.
 const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -176,7 +176,7 @@ function draw(){
   const rows=all.filter(r=>!over(r)&&data.t+r[3]>now-30).slice(0,10);
   $('l').innerHTML=rows.map(r=>{
     const min=Math.max(0,Math.floor((data.t+r[2]-now)/60)),max=Math.max(min,Math.round((data.t+r[3]-now)/60));
-    const to=r[1]||'13th St';
+    const to=r[1]||'13th-Market';
     // r[4] is the car number, r[5] when it was last seen at the portal.
     const ago=r[5]==null?null:Math.floor((now-data.t-r[5])/60);
     const car=r[4]?'Car '+r[4]+(ago==null?'':ago<2?' · at the portal':` · entered portal ${ago} min ago`):'';
@@ -192,7 +192,7 @@ function draw(){
   $('u').hidden=!past.length||!rows.length;
   $('g').innerHTML=past.map(r=>{
     const ago=Math.max(0,Math.round((now-data.t-r[2])/60));
-    return `<li class="here"><b>${r[0]}</b><span>${r[1]||'13th St'}</span><strong>${ago?ago+' <i>min ago</i>':'<i>just now</i>'}</strong><small>Car ${r[3]}${r[4]?' · may still be coming':''}</small>${button(r[3])}</li>`;
+    return `<li class="here"><b>${r[0]}</b><span>${r[1]||'13th-Market'}</span><strong>${ago?ago+' <i>min ago</i>':'<i>just now</i>'}</strong><small>Car ${r[3]}${r[4]?' · may still be coming':''}</small>${button(r[3])}</li>`;
   }).join('');
 }
 
