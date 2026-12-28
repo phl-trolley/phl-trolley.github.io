@@ -9,8 +9,8 @@
 <link rel="icon" href="icon.svg">
 <link rel="preconnect" href="https://script.google.com">
 <style>
-:root{--bg:#f3f5f1;--ink:#14241c;--dim:#55645b;--line:#d5dbd4;--go:#2f6b12;--sel:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1712;--ink:#eef3ee;--dim:#9dada3;--line:#26332b;--go:#9fd67a;--sel:#1a2720}}
+:root{--bg:#f3f5f1;--ink:#14241c;--dim:#55645b;--line:#d5dbd4;--go:#2f6b12;--gone:#b3261e;--sel:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1712;--ink:#eef3ee;--dim:#9dada3;--line:#26332b;--go:#9fd67a;--gone:#ff8f85;--sel:#1a2720}}
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:34rem;background:var(--bg);color:var(--ink);font:17px/1.35 system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
 header{position:sticky;top:0;background:#14241c;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 12px}
@@ -31,9 +31,10 @@ small{grid-column:2/4;color:var(--dim);font-size:13px;font-variant-numeric:tabul
 strong{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
 strong i{font:500 15px system-ui,sans-serif;color:var(--dim)}
 .now{color:var(--go)}
-h2{margin:0;padding:14px 16px 6px;font-size:14px;color:var(--dim);border-bottom:1px solid var(--line)}
+h2{margin:0;padding:10px 16px 6px;font-size:14px;color:var(--dim)}
 #g li{padding-top:7px;padding-bottom:7px;color:var(--dim)}
-#g strong{font-size:15px;font-weight:600}
+#g strong{font-size:18px;color:var(--gone)}
+#g strong i{color:inherit;font-size:14px}
 #n{font-size:12px}
 p{margin:0;padding:14px 16px;color:var(--dim);font-size:15px}
 a{color:inherit}
@@ -45,9 +46,10 @@ a{color:inherit}
 <div class="dir"><button id="e">Eastbound</button><button id="w">Westbound</button></div>
 </header>
 <div id="s"><span id="m" role="status">Loading…</span><button id="r">Refresh</button></div>
-<ol id="l"></ol>
-<h2 id="h" hidden>Last 3 past this station (estimated)</h2>
+<h2 id="h" hidden>Passed (estimated)</h2>
 <ol id="g"></ol>
+<h2 id="u" hidden>Coming up</h2>
+<ol id="l"></ol>
 <p id="n">Time estimates based on when each trolley entered the portal based on live data. Estimates may be a minute or two early. Not a SEPTA site.</p>
 <script>
 const FEED='https://script.google.com/macros/s/AKfycbyDWpwaDRS7n796RVapsjwSO8mk4SLWd60ucR77xHjjkYNgDPUzQIAT-d4ixOj-fEfd/exec';
@@ -73,7 +75,11 @@ function draw(){
     :failed&&!busy?`No signal. Times from ${clock(data.t)}, ${age} min ago.`
     :busy&&old?`Updating… times from ${clock(data.t)}.`
     :old?`SEPTA's data is ${age} min old.`:`Updated ${clock(data.t)}`;
-  const rows=data&&data[dir][at]?data[dir][at].filter(r=>data.t+r[3]>now-30).slice(0,10):[];
+  const all=(data&&data[dir][at])||[];
+  // A trolley in the tunnel whose range has run out since the last update has
+  // most likely passed. r[6] is its likeliest time.
+  const over=r=>r[5]!=null&&data.t+r[3]<now;
+  const rows=all.filter(r=>!over(r)&&data.t+r[3]>now-30).slice(0,10);
   $('l').innerHTML=rows.map(r=>{
     const min=Math.max(0,Math.floor((data.t+r[2]-now)/60)),max=Math.max(min,Math.ceil((data.t+r[3]-now)/60));
     const to=r[1]||'13th St';
@@ -85,11 +91,13 @@ function draw(){
     const range=max>min?`${min||'Now'}–${max} min`:'';
     return `<li><b>${r[0]}</b><span>${to}</span><strong class="${min?'':'now'}">${eta}</strong><small>${[range,car].filter(Boolean).join(' · ')}</small></li>`;
   }).join('')||(data?'<p>'+(dir==='e'&&!at?'Eastbound trolleys end here. Switch to Westbound to see departures.':'No live trolleys headed here right now.')+'</p>':'');
-  const past=(data&&data['p'+dir]&&data['p'+dir][at])||[];
+  const past=all.filter(over).map(r=>[r[0],r[1],r[6]??r[3],r[4],1]).concat((data&&data['p'+dir]&&data['p'+dir][at])||[])
+    .sort((a,b)=>b[2]-a[2]).slice(0,3).reverse(); // latest one sits next to what's coming
   $('h').hidden=!past.length;
+  $('u').hidden=!past.length||!rows.length;
   $('g').innerHTML=past.map(r=>{
     const ago=Math.max(0,Math.round((now-data.t-r[2])/60));
-    return `<li><b>${r[0]}</b><span>${r[1]||'13th St'}</span><strong>${ago?ago+' min ago':'just now'}</strong><small>${r[3]?'Car '+r[3]:''}</small></li>`;
+    return `<li><b>${r[0]}</b><span>${r[1]||'13th St'}</span><strong>${ago?ago+' <i>min ago</i>':'<i>just now</i>'}</strong><small>Car ${r[3]}${r[4]?' · may still be coming':''}</small></li>`;
   }).join('');
 }
 
