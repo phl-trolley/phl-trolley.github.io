@@ -339,7 +339,7 @@ function drawMap(){
   // Parallel on each stretch: upright from 13th to 30th, slanted from 33rd to 40th.
   svg=PT.map(([x,y],s)=>{
     if(s===9)return ''; // none at the 36th St Portal
-    const [ux,uy]=s<5?[0,62]:[35,35];
+    const [ux,uy]=s<5?[0,38]:[26.9,26.9]; // the same length both ways
     return `<line x1="${x-ux}" y1="${y-uy}" x2="${x+ux}" y2="${y+uy}" stroke="#e2e2e2" stroke-width="1.1" stroke-dasharray="3 3"/>`;
   }).join('')+svg;
   // Each station is a circle with its street number inside.
