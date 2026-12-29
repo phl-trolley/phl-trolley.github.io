@@ -240,6 +240,10 @@ const attrs=k=>`data-k="${k}" tabindex="0" aria-expanded="${opened.has(k)}"`;
 const INTO=[1,.9,.76,.66,.52,.39,.25,.15,0,0],BACK=[0,.09,.22,.33,.47,.6,.75,.86,1,1];
 function soonest(r){
   if(r[5]==null)return r[2]; // still on the street
+  // No setback from 7 PM to 5 AM: trips run faster then, and on Dec 28 a third
+  // of evening trolleys came out ahead of the set-back countdown.
+  const hour=+new Date((data.t+r[5])*1000).toLocaleString('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'});
+  if(hour>=19||hour<5)return r[2];
   const later=30*(dir==='e'?INTO[at]:1+BACK[at]);
   return Math.min(r[6]??r[3],r[2]+later);
 }
