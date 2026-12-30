@@ -128,6 +128,8 @@ li em{grid-column:2/-1;grid-row:3;margin-top:2px;font-style:normal;font-size:13p
 #map g.car{filter:drop-shadow(0 1px 1px rgb(0 0 0/.3))}
 .cap{font-size:13px;padding-top:6px}
 .mapbox{position:relative;margin:12px 0 16px}
+#shut{margin:12px 16px;padding:14px 16px;border-radius:14px;background:#b3261e;color:#fff;line-height:1.35}
+#shut strong{display:block;color:#fff;font-size:18px;margin-bottom:2px}
 #map{touch-action:pan-y}
 #map.zoomed{touch-action:none}
 #unzoom{position:absolute;left:16px;top:8px;min-height:34px;padding:0 12px;border:1px solid var(--line);background:var(--sel);color:var(--ink);font-size:13px}
@@ -156,6 +158,7 @@ li em{grid-column:2/-1;grid-row:3;margin-top:2px;font-style:normal;font-size:13p
 <div class="dir"><button id="e">→ Eastbound</button><button id="w">← Westbound</button></div>
 </header>
 <div id="s"><span id="m" role="status">Loading…</span><button id="r">Refresh</button></div>
+<div id="shut" role="alert" hidden><strong>Trolley tunnel looks closed</strong>Trolleys are detouring to 40th &amp; Market. Take the L between there and Center City. Tunnel times are hidden until trolleys go back in.</div>
 <button id="h" hidden aria-expanded="false" aria-controls="g"></button>
 <ol id="g"></ol>
 <h2 id="u" hidden>Coming up</h2>
@@ -405,7 +408,7 @@ function drawNext(all,now){
   $('next').innerHTML=cards.map(c=>{
     // T1 skips 36th-Sansom to 40th St, and is the only line at 36th St Portal.
     const skips=c.route==='T1'?at>=6&&at<=8:at===9;
-    if(!c.r)return `<div class="none"><b>${c.route}</b><strong>–</strong><small>${skips?'Not at this station':'None due'}</small></div>`;
+    if(!c.r)return `<div class="none"><b>${c.route}</b><strong>–</strong><small>${skips?'Not at this station':data&&data.closed?'Tunnel closed':'None due'}</small></div>`;
     return `<div class="${c.min===least&&!c.rough?'first':''}"><b>${c.route}</b><strong class="${c.min?'':'now'}">${c.rough?'~':''}${c.min?c.min+' <i>min</i>':'Now'}</strong><small>${(c.r[1]||'13th-Market').replace(/-/g,'-<wbr>')}${c.rough?'<br>approx':''}</small></div>`;
   }).join('');
 }
@@ -415,6 +418,7 @@ function draw(){
   drawMap();
   $('e').setAttribute('aria-pressed',dir==='e');
   $('w').setAttribute('aria-pressed',dir==='w');
+  $('shut').hidden=!(data&&data.closed);
   const now=Date.now()/1000,age=data?Math.round((now-data.t)/60):0,old=age>=3;
   $('s').className=old?'old':'';
   $('m').textContent=!data?(busy?'Loading…':'No signal yet. Trying again soon.')
@@ -438,7 +442,7 @@ function draw(){
     const near=r[4]&&min<=10; // close enough to be the one pulling in
     const k=r[4]||r[0]+'-'+i;
     return `<li ${attrs(k)} class="${near?'here':''}"><b>${r[0]}</b><span>${to}</span><strong class="${min?'':'now'}">${eta}</strong><small>${range}</small>${near?button(r[4]):''}${opened.has(k)&&car?`<em>${car}</em>`:''}</li>`;
-  }).join('')||(data?'<p>'+(dir==='e'&&!at?'Eastbound trolleys end here. Switch to Westbound to see departures.':'No live trolleys headed here right now.')+'</p>':'');
+  }).join('')||(data?'<p>'+(dir==='e'&&!at?'Eastbound trolleys end here. Switch to Westbound to see departures.':data.closed?'No times while the tunnel is closed.':'No live trolleys headed here right now.')+'</p>':'');
   drawNext(data?all.filter(r=>!over(r)&&data.t+r[3]>now-30):[],now);
   const past=all.filter(over).map(r=>[r[0],r[1],r[6]??r[3],r[4],1]).concat((data&&data['p'+dir]&&data['p'+dir][at])||[])
     .sort((a,b)=>b[2]-a[2]).slice(0,3).reverse(); // latest one sits next to what's coming
