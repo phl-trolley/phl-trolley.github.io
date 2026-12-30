@@ -396,14 +396,17 @@ function drawMap(){
 function drawNext(all,now){
   const cards=['T1','T2','T3','T4','T5'].map(route=>{
     const coming=all.filter(r=>r[0]===route).map(r=>({r,min:Math.max(0,Math.floor((data.t+soonest(r)-now)/60))}));
-    return {route,...coming.sort((a,b)=>a.min-b.min)[0]};
+    if(coming.length)return {route,...coming.sort((a,b)=>a.min-b.min)[0]};
+    // Nothing in the list: a trolley still far out, if the feed has one.
+    const f=data&&((data['n'+dir]||[])[at]||[]).find(r=>r[0]===route);
+    return f?{route,r:f,min:Math.max(0,Math.floor((data.t+f[2]-now)/60)),rough:f[4]}:{route};
   });
-  const least=Math.min(...cards.filter(c=>c.r).map(c=>c.min));
+  const least=Math.min(...cards.filter(c=>c.r&&!c.rough).map(c=>c.min));
   $('next').innerHTML=cards.map(c=>{
     // T1 skips 36th-Sansom to 40th St, and is the only line at 36th St Portal.
     const skips=c.route==='T1'?at>=6&&at<=8:at===9;
     if(!c.r)return `<div class="none"><b>${c.route}</b><strong>–</strong><small>${skips?'Not at this station':'None due'}</small></div>`;
-    return `<div class="${c.min===least?'first':''}"><b>${c.route}</b><strong class="${c.min?'':'now'}">${c.min?c.min+' <i>min</i>':'Now'}</strong><small>${(c.r[1]||'13th-Market').replace(/-/g,'-<wbr>')}</small></div>`;
+    return `<div class="${c.min===least&&!c.rough?'first':''}"><b>${c.route}</b><strong class="${c.min?'':'now'}">${c.rough?'~':''}${c.min?c.min+' <i>min</i>':'Now'}</strong><small>${(c.r[1]||'13th-Market').replace(/-/g,'-<wbr>')}${c.rough?'<br>rough':''}</small></div>`;
   }).join('');
 }
 
