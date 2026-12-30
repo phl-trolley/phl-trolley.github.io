@@ -406,7 +406,7 @@ function drawNext(all,now){
     // T1 skips 36th-Sansom to 40th St, and is the only line at 36th St Portal.
     const skips=c.route==='T1'?at>=6&&at<=8:at===9;
     if(!c.r)return `<div class="none"><b>${c.route}</b><strong>–</strong><small>${skips?'Not at this station':'None due'}</small></div>`;
-    return `<div class="${c.min===least&&!c.rough?'first':''}"><b>${c.route}</b><strong class="${c.min?'':'now'}">${c.rough?'~':''}${c.min?c.min+' <i>min</i>':'Now'}</strong><small>${(c.r[1]||'13th-Market').replace(/-/g,'-<wbr>')}${c.rough?'<br>rough':''}</small></div>`;
+    return `<div class="${c.min===least&&!c.rough?'first':''}"><b>${c.route}</b><strong class="${c.min?'':'now'}">${c.rough?'~':''}${c.min?c.min+' <i>min</i>':'Now'}</strong><small>${(c.r[1]||'13th-Market').replace(/-/g,'-<wbr>')}${c.rough?'<br>approx':''}</small></div>`;
   }).join('');
 }
 
