@@ -194,11 +194,12 @@ $('p').innerHTML=NAMES.map((n,i)=>`<option value="${i}">${n}</option>`).join('')
 
 function clock(t){return new Date(t*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 
-// "It's here" taps. Each waits a few seconds so a mis-tap can be undone, and
-// is kept on the phone until there is signal to send it.
+// "It's here" taps. Each waits 10 seconds so a mis-tap can be undone, then the
+// trolley moves to Passed. A tap is kept on the phone until there is signal to
+// send it.
 let taps=[];
 try{taps=JSON.parse(load('taps'))||[]}catch(e){}
-const HOLD=8000,keep=()=>{taps=taps.filter(t=>Date.now()-t.at<3600000);save('taps',JSON.stringify(taps))};
+const HOLD=10000,keep=()=>{taps=taps.filter(t=>Date.now()-t.at<3600000);save('taps',JSON.stringify(taps))};
 const keyOf=car=>dir+at+car;
 function button(car){
   const t=taps.find(t=>t.key===keyOf(car)&&Date.now()-t.at<1800000);
@@ -240,7 +241,8 @@ function tap(event){
     if(r)Object.assign(report,{early:from(soonest(r)),likely:from(r[6]??r[2]),late:from(r[3])});
     else if(p)report.likely=from(p[2]);
     if(i>=0)taps.splice(i,1);
-    taps.push({key:keyOf(car),at:Date.now(),report});
+    taps.push({key:keyOf(car),at:Date.now(),report,to:b.closest('li').querySelector('span').textContent});
+    setTimeout(draw,HOLD+100);
     setTimeout(send,HOLD+200);
   }
   keep();draw();
@@ -425,7 +427,10 @@ function draw(){
     :failed&&!busy?`No signal. Times from ${clock(data.t)}, ${age} min ago.`
     :busy&&old?`Updating… times from ${clock(data.t)}.`
     :old?`SEPTA's data is ${age} min old.`:`Updated ${clock(data.t)}`;
-  const all=(data&&data[dir][at])||[];
+  // Trolleys reported here go to Passed, timed from the tap.
+  const here=taps.filter(t=>t.key===keyOf(t.report.car)&&Date.now()-t.at>=HOLD&&Date.now()-t.at<1800000);
+  const gone=new Set(here.map(t=>t.report.car));
+  const all=((data&&data[dir][at])||[]).filter(r=>!gone.has(r[4]));
   // A trolley in the tunnel whose range has run out since the last update has
   // most likely passed. r[6] is its likeliest time.
   const over=r=>r[5]!=null&&data.t+r[3]<now;
@@ -444,7 +449,8 @@ function draw(){
     return `<li ${attrs(k)} class="${near?'here':''}"><b>${r[0]}</b><span>${to}</span><strong class="${min?'':'now'}">${eta}</strong><small>${range}</small>${near?button(r[4]):''}${opened.has(k)&&car?`<em>${car}</em>`:''}</li>`;
   }).join('')||(data?'<p>'+(dir==='e'&&!at?'Eastbound trolleys end here. Switch to Westbound to see departures.':data.closed?'No times while the tunnel is closed.':'No live trolleys headed here right now.')+'</p>':'');
   drawNext(data?all.filter(r=>!over(r)&&data.t+r[3]>now-30):[],now);
-  const past=all.filter(over).map(r=>[r[0],r[1],r[6]??r[3],r[4],1]).concat((data&&data['p'+dir]&&data['p'+dir][at])||[])
+  const past=all.filter(over).map(r=>[r[0],r[1],r[6]??r[3],r[4],1]).concat(((data&&data['p'+dir]&&data['p'+dir][at])||[]).filter(r=>!gone.has(r[3])))
+    .concat(data?here.map(t=>[t.report.route,t.to,t.at/1000-data.t,t.report.car]):[])
     .sort((a,b)=>b[2]-a[2]).slice(0,3).reverse(); // latest one sits next to what's coming
   $('h').hidden=!past.length;
   $('u').hidden=!unfolded||!past.length||!rows.length;
