@@ -451,7 +451,7 @@ function drawNext(all,now){
     // T1 skips 36th-Sansom to 40th St, and is the only line at 36th St Portal.
     const skips=c.route==='T1'?at>=6&&at<=8:at===9;
     if(!c.r)return `<div class="none"><b>${c.route}</b><strong>–</strong><small>${skips?'Not at this station':data&&data.closed?'Tunnel closed':'None due'}</small></div>`;
-    return `<div class="${c.min===least&&!c.rough?'first':''}"><b>${c.route}</b><strong class="${c.min?'':'now'}">${c.rough?'~':''}${c.min?c.min+' <i>min</i>':'Now'}</strong><small>${(c.r[1]||'13th-Market').replace(/-/g,'-<wbr>')}${c.rough?'<br>approx':''}</small></div>`;
+    return `<div class="${c.min===least&&!c.rough?'first':''}"><b>${c.route}</b><strong class="${c.min?'':'now'}">${c.rough?'~':''}${c.min?c.min+' <i>min</i>':c.r[5]!=null&&!c.rough&&data.t+c.r[3]<Date.now()/1000?'Due':'Now'}</strong><small>${(c.r[1]||'13th-Market').replace(/-/g,'-<wbr>')}${c.rough?'<br>approx':''}</small></div>`;
   }).join('');
 }
 
@@ -474,8 +474,9 @@ function draw(){
   const all=((data&&data[dir][at])||[]).filter(r=>!gone.has(r[4]));
   // A trolley in the tunnel whose range has run out since the last update has
   // most likely passed. r[6] is its likeliest time.
-  const over=r=>r[5]!=null&&data.t+r[3]<now;
-  const rows=all.filter(r=>!over(r)&&data.t+r[3]>now-30).slice(0,10);
+  // r[7] is how much longer a slow trip stays listed, as "Due".
+  const until=r=>data.t+r[3]+(r[7]||0),over=r=>r[5]!=null&&until(r)<now;
+  const rows=all.filter(r=>!over(r)&&until(r)>now-30).slice(0,10);
   $('l').innerHTML=rows.map((r,i)=>{
     const min=Math.max(0,Math.floor((data.t+soonest(r)-now)/60)),max=Math.max(min,Math.round((data.t+r[3]-now)/60));
     const to=r[1]||'13th-Market';
@@ -483,13 +484,13 @@ function draw(){
     const ago=r[5]==null?null:Math.floor((now-data.t-r[5])/60);
     const car=r[4]?'Car '+r[4]+(ago==null?'':ago<2?' · at the portal':` · entered portal ${ago} min ago`):'';
     // One big countdown, to the early end; the full range goes underneath.
-    const eta=min?min+' <i>min</i>':'Now';
+    const eta=min?min+' <i>min</i>':r[5]!=null&&data.t+r[3]<now?'Due':'Now';
     const range=max>min?`ETA ${min||'Now'}–${max} min`:'';
     const near=r[4]&&min<=10; // close enough to be the one pulling in
     const k=r[4]||r[0]+'-'+i;
     return `<li ${attrs(k)} class="${near?'here':''}"><b>${r[0]}</b><span>${to}</span><strong class="${min?'':'now'}">${eta}</strong><small>${range}</small>${near?button(r[4]):''}${opened.has(k)&&car?`<em>${car}</em>`:''}</li>`;
   }).join('')||(data?'<p>'+(dir==='e'&&!at?'Eastbound trolleys end here. Switch to Westbound to see departures.':data.closed?'No times while the tunnel is closed.':'No live trolleys headed here right now.')+'</p>':'');
-  drawNext(data?all.filter(r=>!over(r)&&data.t+r[3]>now-30):[],now);
+  drawNext(data?all.filter(r=>!over(r)&&until(r)>now-30):[],now);
   const past=all.filter(over).map(r=>[r[0],r[1],r[6]??r[3],r[4],1]).concat(((data&&data['p'+dir]&&data['p'+dir][at])||[]).filter(r=>!gone.has(r[3])))
     .concat(data?here.map(t=>[t.report.route,t.to,t.at/1000-data.t,t.report.car]):[])
     .sort((a,b)=>b[2]-a[2]).slice(0,3).reverse(); // latest one sits next to what's coming
