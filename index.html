@@ -62,6 +62,10 @@ p{margin:0;padding:14px 16px;color:var(--dim);font-size:15px}
 a{color:inherit}
 [hidden]{display:none!important}
 #open{display:block;margin:4px auto 24px;border:0;background:none;color:var(--dim);font-weight:500;font-size:14px;text-decoration:underline;padding:0 16px}
+#unb{display:block;margin:0 auto;border:0;background:none;color:var(--dim);font-weight:500;font-size:14px;text-decoration:underline;padding:0 16px}
+#unr p{padding:4px 16px 0;text-align:center}
+#unm{text-align:center;padding:4px 16px}
+#unm button{margin-left:8px;min-height:36px;padding:0 12px;border:1px solid var(--go);background:var(--sel);color:var(--go);font-size:14px}
 #ride h1{margin:0;padding:6px 16px;font-size:22px}
 #ride header{display:flex;align-items:center;justify-content:space-between;padding-right:8px}
 #back{border:1px solid #5d7267;background:none;color:#fff;padding:0 14px}
@@ -76,6 +80,7 @@ a{color:inherit}
 #stops button span{font-weight:500;font-size:13px;color:var(--dim);white-space:nowrap}
 #stops button.next{min-height:88px;font-size:22px;background:#3f7206;border-color:#3f7206;color:#fff}
 #stops button.next span{color:#fff}
+#stops button:disabled{opacity:.45;cursor:default}
 #stops button.done{border-color:var(--go)}
 #stops button.done span{color:var(--go)}
 /* Look borrowed from the Transit app: rounded type, white cards on pale green,
@@ -163,6 +168,11 @@ li em{grid-column:2/-1;grid-row:3;margin-top:2px;font-style:normal;font-size:13p
 <ol id="g"></ol>
 <h2 id="u" hidden>Coming up</h2>
 <ol id="l"></ol>
+<div id="un">
+<button id="unb" aria-expanded="false" aria-controls="unr">A trolley came that isn’t listed</button>
+<div id="unr" hidden><p>Which line just arrived here?</p><div class="row"><button data-r="T1">T1</button><button data-r="T2">T2</button><button data-r="T3">T3</button><button data-r="T4">T4</button><button data-r="T5">T5</button></div></div>
+<p id="unm" role="status" hidden></p>
+</div>
 <p id="n">Time estimates based on when each trolley entered the portal based on live data. Estimates may be a minute or two early. Not a SEPTA site.<br>Tap “It’s here” when a trolley arrives to improve the data.</p>
 <button id="open">On a trolley? Log your ride</button>
 <div class="mapbox"><svg id="map" viewBox="0 98 360 212" role="img" aria-label="Map of the trolley lines with each trolley's estimated position"></svg><button id="unzoom" hidden>Reset zoom</button></div>
@@ -246,6 +256,36 @@ function tap(event){
     setTimeout(send,HOLD+200);
   }
   keep();draw();
+}
+
+// A trolley that came but wasn't listed. Saved like an "It's here" tap, with
+// the line in place of a car number.
+let asking=false;
+const unlisted=()=>taps.filter(t=>t.key.startsWith('un|'+dir+at+'|')&&Date.now()-t.at<120000).pop();
+function drawUnlisted(){
+  const t=unlisted();
+  $('unr').hidden=!asking;
+  $('unb').setAttribute('aria-expanded',asking);
+  // T1 skips 36th-Sansom to 40th St, and is the only line at 36th St Portal.
+  for(const b of $('unr').querySelectorAll('button'))b.hidden=b.dataset.r==='T1'?at>=6&&at<=8:at===9;
+  $('unm').hidden=!t||asking;
+  if(!t)return;
+  const undo=Date.now()-t.at<HOLD;
+  $('unm').innerHTML=undo?`${t.report.route} noted.<button>Undo</button>`
+    :t.done?`Thanks, ${t.report.route} recorded.`:`${t.report.route} saved. It will send when there\u2019s signal.`;
+}
+function addUnlisted(route){
+  if(!data)return;
+  const report={kind:'unlisted',station:at,dir,route,car:''};
+  // The next one of this line that was listed, to tell a missing trolley from
+  // a badly timed one.
+  const r=((data[dir][at])||[]).find(r=>r[0]===route);
+  const from=x=>Math.round(data.t+x-Date.now()/1000);
+  if(r)Object.assign(report,{early:from(soonest(r)),likely:from(r[6]??r[2]),late:from(r[3])});
+  taps.push({key:'un|'+dir+at+'|'+route,at:Date.now(),report});
+  asking=false;keep();draw();
+  setTimeout(send,HOLD+200);
+  setTimeout(draw,HOLD+100);
 }
 
 // Which trolleys are opened up to show their car, and whether Passed is unfolded.
@@ -417,6 +457,7 @@ function drawNext(all,now){
 
 function draw(){
   $('p').value=at;
+  drawUnlisted();
   drawMap();
   $('e').setAttribute('aria-pressed',dir==='e');
   $('w').setAttribute('aria-pressed',dir==='w');
@@ -483,6 +524,13 @@ $('p').onchange=()=>{at=+$('p').value;choose()};
 $('e').onclick=()=>{dir='e';choose()};
 $('w').onclick=()=>{dir='w';choose()};
 $('r').onclick=refresh;
+$('unb').onclick=()=>{asking=!asking;draw()};
+$('unr').onclick=e=>{const b=e.target.closest('button[data-r]');if(b)addUnlisted(b.dataset.r)};
+$('unm').onclick=e=>{
+  const t=unlisted();
+  if(!e.target.closest('button')||!t||Date.now()-t.at>=HOLD)return;
+  taps.splice(taps.indexOf(t),1);keep();draw();
+};
 for(const k of ['touchstart','touchend','touchcancel'])$('map').addEventListener(k,hold,{passive:true});
 $('map').addEventListener('touchmove',move,{passive:false});
 $('map').addEventListener('gesturestart',e=>e.preventDefault()); // Safari's own page zoom
@@ -525,8 +573,9 @@ function drawRide(){
   const list=order(r),reached=Math.max(-1,...list.map((s,i)=>r.stops[s]?i:-1));
   $('stops').innerHTML=!r.route?'<p>Choose your line to see the stations.</p>':list.map((s,i)=>{
     const x=r.stops[s];
-    const note=x?clock(x.t/1000)+(x.sent?' · sent':Date.now()-x.t<UNDO?' · tap to undo':' · saved'):i===reached+1?'Tap as you pull in':'';
-    return `<button data-s="${s}" class="${x?'done':i===reached+1?'next':''}">${NAMES[s]}<span>${note}</span></button>`;
+    const note=x?clock(x.t/1000)+(x.sent?' · sent':i===reached&&Date.now()-x.t<UNDO?' · tap to undo':' · saved'):i===reached+1?'Tap as you pull in':'';
+    // Trolleys only go forward, so stations before the last one tapped are locked.
+    return `<button data-s="${s}"${i<reached?' disabled':''} class="${x?'done':i===reached+1?'next':''}">${NAMES[s]}<span>${note}</span></button>`;
   }).join('');
   const left=rides.reduce((a,r)=>a+waiting(r),0);
   $('rs').textContent=left?`${left} station time${left>1?'s':''} waiting to send. Keep this page open, or come back to it when you have signal.`:n?'All sent. Thank you!':'';
