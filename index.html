@@ -154,6 +154,13 @@ li em{grid-column:2/-1;grid-row:3;margin-top:2px;font-style:normal;font-size:13p
 #next div.first b{background:#fff;color:#35590f}
 #next div.first strong,#next div.first i,#next div.first small{color:#fff}
 #next div.none strong{color:var(--dim)}
+#al{padding:0 8px 24px}
+#al details,#al div{margin-bottom:6px;padding:0 14px;border-radius:16px;background:var(--sel)}
+#al summary{padding:12px 0;font-size:16px;font-weight:700;cursor:pointer;line-height:1.25}
+#al summary small,#al div small{display:block;margin-top:3px;font-size:13px;font-weight:500}
+#al p{padding:0 0 12px;color:var(--ink);overflow-wrap:anywhere}
+#al div{padding-top:12px;padding-bottom:12px;color:var(--dim);font-size:15px}
+#alt{padding:2px 16px 24px;margin-top:-20px;font-size:12px}
 </style>
 </head>
 <body>
@@ -178,6 +185,9 @@ li em{grid-column:2/-1;grid-row:3;margin-top:2px;font-style:normal;font-size:13p
 <div class="mapbox"><svg id="map" viewBox="0 98 360 212" role="img" aria-label="Map of the trolley lines with each trolley's estimated position"></svg><button id="unzoom" hidden>Reset zoom</button></div>
 <h2 id="nexth">Next to Arrive</h2>
 <div id="next"></div>
+<h2>SEPTA Alerts for T1–T5</h2>
+<div id="al"></div>
+<p id="alt" hidden></p>
 </div>
 <div id="ride" hidden>
 <header><h1>Log your ride</h1><button id="back">Arrivals</button></header>
@@ -455,6 +465,54 @@ function drawNext(all,now){
   }).join('');
 }
 
+// SEPTA's own alerts for the trolley lines, straight from SEPTA. About 1 KB,
+// asked for every 10 minutes at most. The last answer is kept for dead spots.
+const ALERTS='https://www3.septa.org/api/v2/alerts/?route_id=T1,T2,T3,T4,T5';
+const LINES=['T1','T2','T3','T4','T5'];
+let alerts=null,askedAlerts=0;
+try{alerts=JSON.parse(load('alerts'))}catch(e){}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+// Alerts arrive as HTML. Only the words are used.
+function words(html){
+  const d=new DOMParser().parseFromString(String(html||'').replace(/<(br|\/p|\/li|\/div)\b[^>]*>/gi,'$& '),'text/html');
+  d.querySelectorAll('script,style').forEach(x=>x.remove());
+  return d.body.textContent.replace(/\s+/g,' ').trim();
+}
+// SEPTA's times are Philadelphia time, as written: "2027-01-03 22:00:00.000".
+function when(t){
+  const m=/^(\d+)-(\d+)-(\d+) (\d+):(\d+)/.exec(t||'');
+  return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]):null;
+}
+const day=d=>d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+function drawAlerts(){
+  if(!alerts){$('al').innerHTML='<div>'+(askedAlerts?'Couldn\u2019t load SEPTA\u2019s alerts.':'Loading\u2026')+'</div>';return}
+  const now=new Date(new Date().toLocaleString('en-US',{timeZone:'America/New_York'}));
+  const list=alerts.list.filter(a=>!when(a.end)||when(a.end)>now)
+    // In effect now first, then by when they start.
+    .map(a=>({...a,later:when(a.start)>now})).sort((a,b)=>a.later-b.later||(a.later?when(a.start)-when(b.start):when(b.start)-when(a.start)));
+  const open=new Set([...$('al').querySelectorAll('details[open]')].map(d=>d.dataset.id));
+  $('al').innerHTML=list.map(a=>{
+    const s=when(a.start),e=when(a.end),on=LINES.filter(l=>a.routes.includes(l));
+    const time=a.later?'Starts '+day(s):e?(e-now<86400000&&e.getDate()===now.getDate()?'Today':'Until '+day(e)):'In effect';
+    return `<details data-id="${esc(a.id)}"${open.has(a.id)?' open':''}><summary>${esc(a.subject)}<small>${on.length===5?'All T lines':on.join(', ')} · ${time}</small></summary><p>${esc(a.text)}</p></details>`;
+  }).join('')||'<div>No SEPTA alerts for the T lines right now.</div>';
+  $('alt').hidden=false;
+  $('alt').textContent=`From SEPTA, checked ${Date.now()-alerts.at>43200000?day(new Date(alerts.at))+' ':''}${clock(alerts.at/1000)}`;
+}
+async function getAlerts(){
+  if(document.hidden||Date.now()-askedAlerts<60000||(alerts&&Date.now()-alerts.at<600000))return;
+  askedAlerts=Date.now();
+  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),20000);
+  try{
+    const got=await(await fetch(ALERTS,{signal:stop.signal})).json();
+    if(!Array.isArray(got))throw 0;
+    alerts={at:Date.now(),list:got.filter(a=>Array.isArray(a.routes)&&a.routes.some(r=>LINES.includes(r)))
+      .map(a=>({id:String(a.alert_id),routes:a.routes,subject:words(a.subject)||'SEPTA alert',text:words(a.message),start:a.start,end:a.end}))};
+    save('alerts',JSON.stringify(alerts));
+  }catch(e){}
+  clearTimeout(timer);drawAlerts();
+}
+
 function draw(){
   $('p').value=at;
   drawUnlisted();
@@ -632,6 +690,10 @@ show();
 sendRides();
 refresh();
 send();
+drawAlerts();
+getAlerts();
+setInterval(()=>{getAlerts();if(alerts)drawAlerts()},60000);
+document.addEventListener('visibilitychange',getAlerts);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
