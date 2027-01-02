@@ -39,24 +39,33 @@ header{padding:calc(10px + env(safe-area-inset-top)) 12px 0}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 
 /* Buttons */
-button,#car{min-height:46px;border:1px solid var(--line);border-radius:3px;background:var(--bar);color:var(--ink);font:700 16px Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button,#car{min-height:46px;border:1px solid var(--line);border-radius:5px;background:none;color:var(--ink);font:700 16px Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 button{cursor:pointer}
 button:disabled{opacity:.45;cursor:default}
 button[aria-pressed=true]{background:var(--green);border-color:var(--green)}
 button[aria-pressed=true]:disabled{opacity:1}
 #r,#unb,#open{border:0;background:none;color:var(--dim);font-weight:400;font-size:13px;text-decoration:underline;padding:0 12px}
 #unb,#open{display:block;margin:0 auto}
-.row,.dir{display:flex;gap:8px}
-.row{padding:10px 12px 0;align-items:center}
+.row{display:flex;gap:8px;padding:0 12px;align-items:center}
 .row button,.dir button{flex:1}
+h3{margin:12px 0 5px;font-size:13px;font-weight:400;line-height:1.2;color:var(--dim)}
+/* Direction is one switch with two halves, unlike the separate stations. */
+.dir{display:flex}
+.dir button{border-radius:23px 0 0 23px}
+.dir button+button{margin-left:-1px;border-radius:0 23px 23px 0}
+.dir [aria-pressed=true]{position:relative}
+#ride h3{margin-left:12px}
+#rd{margin:0 12px}
 
 /* Station and direction */
-#st{padding:2px 0 0;font-weight:400;color:var(--dim)}
-#p{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0 8px}
+#p{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 #p button{padding:0;line-height:1.1}
 #p small{display:block;margin-top:1px;font-weight:400}
 #p [aria-pressed=true] small{color:var(--ink)}
-#s{display:flex;align-items:center;justify-content:space-between;padding-left:12px;font-size:13px;color:var(--dim)}
+/* The arrivals start here: a solid rule, then the station as a heading. */
+#s{display:flex;align-items:flex-end;justify-content:space-between;margin-top:20px;padding:12px 0 10px 12px;border-top:3px solid var(--ink);font-size:13px;color:var(--dim)}
+#st{padding:0;font-size:24px;line-height:1.2;color:var(--ink)}
+#r{min-height:38px;margin-bottom:-10px}
 #s.old{color:var(--ink);font-weight:700}
 #shut{margin-bottom:3px;padding:12px;background:var(--red)}
 #shut strong{display:block}
@@ -80,6 +89,7 @@ li button.sent{opacity:.6;cursor:default}
 #g li{margin:0;border-top:1px solid var(--line);background:none}
 #g strong{font-size:24px;color:var(--red)}
 #n{font-size:13px}
+#unr .row{padding-top:10px}
 #unr p,#unm{padding:4px 12px 0;text-align:center}
 #unm button{margin-left:8px;padding:0 12px}
 
@@ -110,6 +120,7 @@ li button.sent{opacity:.6;cursor:default}
 /* Ride log */
 #ride header{display:flex;align-items:center;justify-content:space-between}
 #back{padding:0 14px}
+#ride .row:has(#car){margin-top:10px}
 #car{flex:1;min-width:0;padding:0 12px}
 #car::placeholder{color:var(--dim);font-weight:400;opacity:1}
 #stops{padding:12px 12px 0}
@@ -126,11 +137,12 @@ li button.sent{opacity:.6;cursor:default}
 <div id="main">
 <header>
 <h1 id="ttl">Trolley Tunnel Times</h1>
-<h2 id="st"></h2>
+<h3>Station</h3>
 <div id="p" role="group" aria-label="Station"></div>
-<div class="dir"><button id="e">→ Eastbound</button><button id="w">← Westbound</button></div>
+<h3>Direction</h3>
+<div class="dir" role="group" aria-label="Direction"><button id="e">→ Eastbound</button><button id="w">← Westbound</button></div>
 </header>
-<div id="s"><span id="m" role="status">Loading…</span><button id="r">Refresh</button></div>
+<div id="s"><div><h2 id="st"></h2><span id="d"></span> · <span id="m" role="status">Loading…</span></div><button id="r">Refresh</button></div>
 <div id="shut" role="alert" hidden><strong>Trolley tunnel looks closed</strong>Trolleys are detouring to 40th &amp; Market. Take the L between there and Center City. Tunnel times are hidden until trolleys go back in.</div>
 <button id="h" hidden aria-expanded="false" aria-controls="g"></button>
 <ol id="g"></ol>
@@ -153,7 +165,9 @@ li button.sent{opacity:.6;cursor:default}
 <div id="ride" hidden>
 <header><h1>Log your ride</h1><button id="back">Arrivals</button></header>
 <p>Tap each station as your trolley pulls in. It works with no signal: times are kept on your phone and sent later.</p>
-<div class="row" id="rd"><button data-v="e">→ Eastbound</button><button data-v="w">← Westbound</button></div>
+<h3>Direction</h3>
+<div class="dir" id="rd"><button data-v="e">→ Eastbound</button><button data-v="w">← Westbound</button></div>
+<h3>Line</h3>
 <div class="row" id="rl"><button data-v="T1">T1</button><button data-v="T2">T2</button><button data-v="T3">T3</button><button data-v="T4">T4</button><button data-v="T5">T5</button></div>
 <div class="row"><input id="car" inputmode="numeric" maxlength="4" placeholder="Car number (if you can see it)" aria-label="Car number, optional"></div>
 <div id="stops"></div>
@@ -463,7 +477,7 @@ async function getAlerts(){
 }
 
 function draw(){
-  $('st').textContent=NAMES[at];for(const b of $('p').children)b.setAttribute('aria-pressed',+b.dataset.s===at);
+  $('st').textContent=NAMES[at];$('d').textContent=dir==='e'?'Eastbound':'Westbound';for(const b of $('p').children)b.setAttribute('aria-pressed',+b.dataset.s===at);
   drawUnlisted();
   drawMap();
   $('e').setAttribute('aria-pressed',dir==='e');
