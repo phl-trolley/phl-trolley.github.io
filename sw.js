@@ -1,6 +1,6 @@
 // Keeps a copy of the page on the phone, so it opens with no signal.
 // Shows the saved copy at once and fetches any newer one in the background.
-const CACHE='next-trolley-2';
+const CACHE='next-trolley-3';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>Promise.all(
   ['./','manifest.json','icon.svg'].map(u=>fetch(u,{cache:'no-cache'}).then(r=>{if(r.ok)return c.put(u,r)})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys()
