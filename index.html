@@ -44,8 +44,9 @@ button{cursor:pointer}
 button:disabled{opacity:.45;cursor:default}
 button[aria-pressed=true]{background:var(--green);border-color:var(--green)}
 button[aria-pressed=true]:disabled{opacity:1}
-#r,#unb,#open{border:0;background:none;color:var(--dim);font-weight:400;font-size:13px;text-decoration:underline;padding:0 12px}
-#unb,#open{display:block;margin:0 auto;font-size:16px}
+#r{border:0;background:none;color:var(--dim);font-weight:400;font-size:13px;text-decoration:underline;padding:0 12px}
+.pair{align-items:stretch}
+.pair button{padding:6px 10px;font-weight:400;line-height:1.25}
 .row{display:flex;gap:8px;padding:0 12px;align-items:center}
 .row button,.dir button{flex:1}
 h3{margin:12px 0 5px;font-size:13px;font-weight:400;line-height:1.2;color:var(--dim)}
@@ -76,9 +77,9 @@ b{width:46px;border-radius:5px;background:var(--green);font-size:24px;line-heigh
 li b{grid-row:1/span 2}
 li span{grid-column:2;align-self:end;font-size:24px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
 li small{grid-column:2;grid-row:2;align-self:start;font-variant-numeric:tabular-nums}
-li strong,#next strong{font-size:34px;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+li strong{font-size:34px;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
 li strong{grid-column:4;grid-row:1/span 2}
-li strong.now,#next strong.now{font-size:24px}
+li strong.now{font-size:24px}
 strong i{display:block;margin-top:2px;font:400 13px Roboto,system-ui,sans-serif;text-transform:uppercase}
 li button{grid-column:3;grid-row:1/span 2;min-height:38px;padding:0 7px;font-size:13px}
 li button.sent{opacity:.6;cursor:default}
@@ -100,12 +101,6 @@ li button.sent{opacity:.6;cursor:default}
 #map line{stroke:var(--line)}
 #map .car path{fill:var(--green)}
 #unzoom{position:absolute;left:12px;top:8px;padding:0 12px}
-
-/* Next to Arrive */
-#next{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding-bottom:12px}
-#next div{display:flex;flex-direction:column;align-items:center;min-height:150px;padding:10px 3px;background:var(--bar);text-align:center}
-#next strong{margin:10px 0 6px}
-#next small{margin-top:auto;line-height:1.15;overflow-wrap:anywhere}
 
 /* Alerts */
 #al{margin:0 12px;border-top:1px solid var(--line)}
@@ -147,16 +142,13 @@ li button.sent{opacity:.6;cursor:default}
 <ol id="g"></ol>
 <h2 id="u" hidden>Coming up</h2>
 <ol id="l"></ol>
+<p id="n">Times are estimates and may run a minute or two early. Some trolleys aren’t tracked. Not a SEPTA site.</p>
+<div class="mapbox"><svg id="map" viewBox="0 126 360 156" role="img" aria-label="Map of the trolley lines with each trolley's estimated position"></svg><button id="unzoom" hidden>Reset zoom</button></div>
 <div id="un">
-<button id="unb" aria-expanded="false" aria-controls="unr">A trolley came that isn’t listed</button>
+<div class="row pair"><button id="unb" aria-expanded="false" aria-controls="unr">A trolley came that isn’t listed</button><button id="open">On a trolley? Log your ride</button></div>
 <div id="unr" hidden><p>Which line just arrived here?</p><div class="row"><button data-r="T1">T1</button><button data-r="T2">T2</button><button data-r="T3">T3</button><button data-r="T4">T4</button><button data-r="T5">T5</button></div></div>
 <p id="unm" role="status" hidden></p>
 </div>
-<p id="n">Time estimates based on when each trolley entered the portal based on live data. Estimates may be a minute or two early. Not a SEPTA site.<br>Tap “It’s here” when a trolley arrives to improve the data.</p>
-<button id="open">On a trolley? Log your ride</button>
-<div class="mapbox"><svg id="map" viewBox="0 98 360 212" role="img" aria-label="Map of the trolley lines with each trolley's estimated position"></svg><button id="unzoom" hidden>Reset zoom</button></div>
-<h2 id="nexth">Next to Arrive</h2>
-<div id="next"></div>
 <h2 id="alh">SEPTA Alerts for T1–T5</h2>
 <div id="al"></div>
 <p id="alt" hidden></p>
@@ -344,7 +336,8 @@ function places(now){
 }
 // Two fingers zoom the map; once zoomed, one finger moves it around. Until
 // then one finger scrolls the page as usual.
-const FULL={x:0,y:98,w:360},TALL=212/360,MOST=5;
+const FULL={x:0,y:126,w:360},MOST=5;
+let TALL=156/360;
 let view={...FULL},grip=null;
 function look(x,y,w){
   w=Math.min(FULL.w,Math.max(FULL.w/MOST,w));
@@ -394,6 +387,7 @@ function drawMap(){
   });
   // Trolleys keep to the right of the line. When bunched, the one in front sits
   // closest to it and each one following is a step farther out.
+  let top=126,low=282; // taller only when bunched trolleys need the room
   const used=[],near=(u,x,y)=>Math.abs(u.x-x)<21&&Math.abs(u.y-y)<16;
   for(const p of places(Date.now()/1000).sort((a,b)=>b.ahead-a.ahead)){
     const len=Math.hypot(...p.toward)||1,dx=p.toward[0]/len,dy=p.toward[1]/len;
@@ -403,28 +397,12 @@ function drawMap(){
     while(off<104&&used.some(u=>near(u,...spot(off))))off+=17;
     const [x,y]=spot(off);
     used.push({x,y,bx,by,off,eastbound:p.eastbound});
+    top=Math.min(top,y-14);low=Math.max(low,y+14);
     const turn=Math.atan2(dy,dx)*180/Math.PI;
     svg+=`<g class="car" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><title>${p.route} car ${p.id}</title><path d="M13 0 6.4-4.8A8 8 0 1 0 6.4 4.8Z" transform="rotate(${turn.toFixed(0)})" fill="#5a960a" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><text y="3" text-anchor="middle" font-size="8.5" font-weight="700" style="fill:#fff">${p.route}</text></g>`;
   }
   $('map').innerHTML=svg;
-}
-
-// One card a route: how long until the next of each at this station.
-function drawNext(all,now){
-  const cards=['T1','T2','T3','T4','T5'].map(route=>{
-    const coming=all.filter(r=>r[0]===route).map(r=>({r,min:Math.max(0,Math.floor((data.t+soonest(r)-now)/60))}));
-    if(coming.length)return {route,...coming.sort((a,b)=>a.min-b.min)[0]};
-    // Nothing in the list: a trolley still far out, if the feed has one.
-    const f=data&&((data['n'+dir]||[])[at]||[]).find(r=>r[0]===route);
-    return f?{route,r:f,min:Math.max(0,Math.floor((data.t+f[2]-now)/60)),rough:f[4]}:{route};
-  });
-  const least=Math.min(...cards.filter(c=>c.r&&!c.rough).map(c=>c.min));
-  $('next').innerHTML=cards.map(c=>{
-    // T1 skips 36th-Sansom to 40th St, and is the only line at 36th St Portal.
-    const skips=c.route==='T1'?at>=6&&at<=8:at===9;
-    if(!c.r)return `<div class="none"><b>${c.route}</b><strong>–</strong><small>${skips?'Not at this station':data&&data.closed?'Tunnel closed':'None due'}</small></div>`;
-    return `<div class="${c.min===least&&!c.rough?'first':''}"><b>${c.route}</b><strong class="${c.min?'':'now'}">${c.rough?'~':''}${c.min?c.min+' <i>min</i>':c.r[5]!=null&&!c.rough&&data.t+c.r[3]<Date.now()/1000?'Due':'Now'}</strong><small>${(c.r[1]||'13th-Market').replace(/-/g,'-<wbr>')}${c.rough?'<br>approx':''}</small></div>`;
-  }).join('');
+  if(view.w>=FULL.w-.5&&!grip){FULL.y=top;TALL=(low-top)/FULL.w;look(FULL.x,FULL.y,FULL.w)}
 }
 
 // SEPTA's own alerts for the trolley lines, straight from SEPTA. About 1 KB,
@@ -475,6 +453,19 @@ async function getAlerts(){
   clearTimeout(timer);drawAlerts();
 }
 
+// Every line that stops here gets a row. One with nothing in the list goes at
+// the bottom, with a rough time if a trolley is known to be far off.
+const LAST={T1:'Malvern',T2:'Baltimore-61st',T3:'Yeadon or Darby',T4:'Darby',T5:'Eastwick'};
+function others(rows,coming,now){
+  if(!data||data.closed||(dir==='e'&&!at))return '';
+  // T1 skips 36th-Sansom to 40th St, and is the only line at 36th St Portal.
+  return LINES.filter(l=>(l==='T1'?at<6||at===9:at!==9)&&!rows.some(r=>r[0]===l)).map(l=>{
+    const c=coming.find(r=>r[0]===l),f=((data['n'+dir]||[])[at]||[]).find(r=>r[0]===l);
+    const [to,secs,car]=c?[c[1],soonest(c),c[4]]:f?[f[1],f[2],f[3]]:[];
+    return {l,to:to||(dir==='w'?LAST[l]:'13th-Market'),car,min:secs==null?null:Math.max(1,Math.round((data.t+secs-now)/60))};
+  }).sort((a,b)=>(a.min??1e9)-(b.min??1e9)).map(x=>`<li><b>${x.l}</b><span>${x.to}</span><strong>${x.min==null?'<span aria-hidden="true">– –</span>':x.min+' <i>min</i>'}</strong><small>${x.min==null?'None tracked right now':(x.car?`Car ${x.car}, `:'')+'approximate time'}</small></li>`).join('');
+}
+
 function draw(){
   $('st').textContent=NAMES[at];$('d').textContent=dir==='e'?'Eastbound':'Westbound';for(const b of $('p').children)b.setAttribute('aria-pressed',+b.dataset.s===at);
   drawUnlisted();
@@ -496,8 +487,8 @@ function draw(){
   // most likely passed. r[6] is its likeliest time.
   // r[7] is how much longer a slow trip stays listed, as "Due".
   const until=r=>data.t+r[3]+(r[7]||0),over=r=>r[5]!=null&&until(r)<now;
-  const rows=all.filter(r=>!over(r)&&until(r)>now-30).slice(0,10);
-  $('l').innerHTML=rows.map((r,i)=>{
+  const coming=all.filter(r=>!over(r)&&until(r)>now-30),rows=coming.slice(0,10);
+  $('l').innerHTML=(rows.map((r,i)=>{
     const min=Math.max(0,Math.floor((data.t+soonest(r)-now)/60)),max=Math.max(min,Math.round((data.t+r[3]-now)/60));
     const to=r[1]||'13th-Market';
     // r[4] is the car number, r[5] when it was last seen at the portal.
@@ -506,11 +497,10 @@ function draw(){
     // One big countdown, to the early end; the full range goes underneath.
     const eta=min?min+' <i>min</i>':r[5]!=null&&data.t+r[3]<now?'Due':'Now';
     const range=[r[4]&&'Car '+r[4],eta==='Due'?'':max>min?`ETA ${min||'Now'}–${max} min`:min?`ETA ${min} min`:'ETA Now'].filter(Boolean).join(', ');
-    const near=r[4]&&min<=10; // close enough to be the one pulling in
+    const near=r[4]&&min<=3; // close enough to be the one pulling in
     
     return `<li class="${near?'here':''}"><b>${r[0]}</b><span>${to}</span><strong class="${min?'':'now'}">${eta}</strong><small>${range}</small>${near?button(r[4]):''}</li>`;
-  }).join('')||(data?'<p>'+(dir==='e'&&!at?'Eastbound trolleys end here. Switch to Westbound to see departures.':data.closed?'No times while the tunnel is closed.':'No live trolleys headed here right now.')+'</p>':'');
-  drawNext(data?all.filter(r=>!over(r)&&until(r)>now-30):[],now);
+  }).join('')||(data?'<p>'+(dir==='e'&&!at?'Eastbound trolleys end here. Switch to Westbound to see departures.':data.closed?'No times while the tunnel is closed.':'No live trolleys headed here right now.')+'</p>':''))+others(rows,coming,now);
   const past=all.filter(over).map(r=>[r[0],r[1],r[6]??r[3],r[4],1]).concat(((data&&data['p'+dir]&&data['p'+dir][at])||[]).filter(r=>!gone.has(r[3])))
     .concat(data?here.map(t=>[t.report.route,t.to,t.at/1000-data.t,t.report.car]):[])
     .sort((a,b)=>b[2]-a[2]).slice(0,3).reverse(); // latest one sits next to what's coming
